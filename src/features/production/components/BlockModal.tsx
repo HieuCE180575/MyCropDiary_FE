@@ -52,8 +52,16 @@ export function BlockModal({
   const [error, setError] = useState<TranslationMessage | null>(null);
   const blockNameRef = useRef<HTMLInputElement>(null);
   const areaValueRef = useRef<HTMLInputElement>(null);
+  const initializedForm = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      initializedForm.current = null;
+      return;
+    }
+    const formKey = `${zoneId}:${mode}:${initialBlock?.blockId ?? 'new'}`;
+    if (initializedForm.current === formKey) return;
+    initializedForm.current = formKey;
     if (isOpen) {
       setSelectedZoneId(initialBlock?.zoneId || zoneId || availableZones[0]?.zoneId || 1);
       if (mode === 'edit' && initialBlock) {

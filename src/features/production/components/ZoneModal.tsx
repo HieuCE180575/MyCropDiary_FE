@@ -50,8 +50,16 @@ export function ZoneModal({
   const [error, setError] = useState<TranslationMessage | null>(null);
   const zoneNameRef = useRef<HTMLInputElement>(null);
   const areaValueRef = useRef<HTMLInputElement>(null);
+  const initializedForm = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      initializedForm.current = null;
+      return;
+    }
+    const formKey = `${farmId}:${mode}:${initialZone?.zoneId ?? 'new'}`;
+    if (initializedForm.current === formKey) return;
+    initializedForm.current = formKey;
     if (isOpen) {
       if (mode === 'edit' && initialZone) {
         setValues({
@@ -72,7 +80,7 @@ export function ZoneModal({
       }
       setError(null);
     }
-  }, [isOpen, mode, initialZone]);
+  }, [isOpen, mode, farmId, initialZone]);
 
   if (!isOpen) return null;
 

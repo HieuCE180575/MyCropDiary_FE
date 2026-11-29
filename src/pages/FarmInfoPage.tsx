@@ -84,12 +84,12 @@ export function FarmInfoPage({ defaultTab }: FarmInfoPageProps = {}) {
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'OWNER' | 'STAFF'>('ALL');
 
   // Notification Toast
-  const [notification, setNotification] = useState<{ text: TranslationMessage; type: 'success' | 'error' } | null>(null);
+  const [notification, setNotification] = useState<{ text: TranslationMessage; type: 'success' | 'error' | 'pending' } | null>(null);
 
   const notificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (notificationTimer.current) clearTimeout(notificationTimer.current); }, []);
 
-  const showToast = (text: TranslationMessage, type: 'success' | 'error' = 'success') => {
+  const showToast = (text: TranslationMessage, type: 'success' | 'error' | 'pending' = 'success') => {
     setNotification({ text, type });
     if (notificationTimer.current) clearTimeout(notificationTimer.current);
     notificationTimer.current = setTimeout(() => setNotification(null), 4000);
@@ -355,7 +355,7 @@ export function FarmInfoPage({ defaultTab }: FarmInfoPageProps = {}) {
       setNewMemberEmail('');
       setAddMemberError(null);
       setIsAddMemberOpen(false);
-      showToast(message("Member added {value1}", { value1: (newMember.fullName || newMember.email) }));
+      showToast(lang === 'en' ? `Invitation sent to ${newMember.fullName || newMember.email}. Waiting for their response.` : `Đã gửi lời mời đến ${newMember.fullName || newMember.email}. Đang chờ nhân viên phản hồi.`, 'pending');
     } catch (err) {
       const msg = err instanceof Error ? err.message : (lang === 'en' ? 'Failed to add member' : 'Thêm thành viên thất bại');
       setAddMemberError(msg);
@@ -432,7 +432,7 @@ export function FarmInfoPage({ defaultTab }: FarmInfoPageProps = {}) {
         ? <DeleteErrorToast text={translate(notification.text)} onClose={() => setNotification(null)} />
         : (<div
           className={notification.type === 'error' ? 'form-error-banner' : 'status-note'}
-          style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+          style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', ...(notification.type === 'pending' ? { background: 'rgba(245, 158, 11, 0.08)', borderColor: '#d97706', color: 'var(--color-text)' } : {}) }}
         >
           <span>
             <strong>{lang === 'en' ? (notification.type === 'success' ? '✓ Success: ' : '⚠️ Notice: ') : (notification.type === 'success' ? '✓ Thành công: ' : '⚠️ Thông báo: ')}</strong>

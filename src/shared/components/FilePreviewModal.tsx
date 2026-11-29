@@ -6,6 +6,7 @@ import {
   getFileTypeInfo,
 } from '../api/fileUploadService';
 import { Icon } from './Icon';
+import { Button } from './Button';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export interface FilePreviewModalProps {
@@ -175,9 +176,9 @@ export function FilePreviewModal({
             )}
           </div>
 
-          <button type="button" className={"primary-button" + ' ' + 'ui-close-action'} onClick={onClose}>
+          <Button type="button" variant="primary" className="ui-close-action" onClick={onClose}>
             {lang === 'en' ? 'Close' : 'Đóng'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

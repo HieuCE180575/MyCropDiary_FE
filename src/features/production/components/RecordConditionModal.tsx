@@ -43,8 +43,15 @@ export function RecordConditionModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const initializedBlock = useRef<number | null>(null);
 
   useEffect(() => {
+    if (!isOpen || !block) {
+      initializedBlock.current = null;
+      return;
+    }
+    if (initializedBlock.current === block.blockId) return;
+    initializedBlock.current = block.blockId;
     if (isOpen) {
       setValues({
         conditionType: CONDITION_TYPES[0],

@@ -4,7 +4,7 @@ import { Icon } from '../../../shared/components/Icon';
 import { Modal } from '../../../shared/components/Modal';
 import { formatDate as uiFormatDate } from '../../../shared/format/formatters';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { StaffZoneAssignment, Zone } from '../types';
 import { assignStaffToZone, fetchZoneAssignments, unassignStaffFromZone } from '../zoneBlockService';
 import { getFarmStaffList } from '../../staff/staffService';
@@ -48,12 +48,20 @@ export function AssignStaffModal({
   const [loadingStaff, setLoadingStaff] = useState(false);
   const [error, setError] = useState<TranslationMessage | null>(null);
 
+  const initializedForm = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedForm.current = null;
+      return;
+    }
+    const formKey = `${farmId}:${zoneId}`;
+    if (initializedForm.current === formKey) return;
+    initializedForm.current = formKey;
     setSelectedZoneId(zoneId || availableZones[0]?.zoneId || 1);
     setError(null);
     setNotes('');
-  }, [isOpen, zoneId, availableZones]);
+  }, [isOpen, farmId, zoneId, availableZones]);
 
   useEffect(() => {
     if (!isOpen) return;

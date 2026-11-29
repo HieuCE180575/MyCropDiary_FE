@@ -418,7 +418,7 @@ export function FarmRegistrationForm({
           onBlur={() => handleBlur('proposedFarmName')}
           placeholder={lang === 'en' ? "e.g. Can Tho Green Farm" : "VD: Trang trại Xanh Cần Thơ"}
         />
-        {errors.proposedFarmName ? <small className="field-error">{errors.proposedFarmName}</small> : null}
+        {errors.proposedFarmName ? <small className="field-error">{translate(errors.proposedFarmName)}</small> : null}
       </label>
 
       {/* Địa chỉ chi tiết */}
@@ -432,7 +432,7 @@ export function FarmRegistrationForm({
           onBlur={() => handleBlur('address')}
           placeholder={lang === 'en' ? "House number, street name, hamlet..." : "Số nhà, tên đường, thôn/ấp..."}
         />
-        {errors.address ? <small className="field-error">{errors.address}</small> : null}
+        {errors.address ? <small className="field-error">{translate(errors.address)}</small> : null}
       </label>
 
       {/* Bộ lọc phân cấp Tỉnh / Thành phố -> Quận / Huyện -> Phường / Xã */}
@@ -482,7 +482,7 @@ export function FarmRegistrationForm({
               </span>
             </div>
           </label>
-          {errors.province && <small className="field-error">{errors.province}</small>}
+          {errors.province && <small className="field-error">{translate(errors.province)}</small>}
 
           {openDropdown === 'province' && (
             <div
@@ -590,7 +590,7 @@ export function FarmRegistrationForm({
               </span>
             </div>
           </label>
-          {errors.district && <small className="field-error">{errors.district}</small>}
+          {errors.district && <small className="field-error">{translate(errors.district)}</small>}
 
           {openDropdown === 'district' && (
             <div
@@ -705,7 +705,7 @@ export function FarmRegistrationForm({
               </span>
             </div>
           </label>
-          {errors.ward && <small className="field-error">{errors.ward}</small>}
+          {errors.ward && <small className="field-error">{translate(errors.ward)}</small>}
 
           {openDropdown === 'ward' && (
             <div
@@ -819,7 +819,7 @@ export function FarmRegistrationForm({
         <FileUpload
           value={values.documentUrl}
           onChange={(url) => updateField('documentUrl', url)}
-          error={localUploadError || (touched.documentUrl ? errors.documentUrl : undefined)}
+          error={localUploadError || (touched.documentUrl && errors.documentUrl ? translate(errors.documentUrl, lang === 'en' ? ({ 'Dữ liệu tài liệu minh chứng không hợp lệ.': 'Invalid supporting document data.', 'Đường dẫn tài liệu không vượt quá 2000 ký tự.': 'The document URL must not exceed 2,000 characters.' } as Record<string, string>)[errors.documentUrl] : undefined) : undefined)}
           label={lang === 'en' ? 'Supporting Farm Documents & Images' : 'Tài liệu & Hình ảnh minh chứng trang trại'}
           hint={lang === 'en' ? 'Select farm photos or PDF certificates. Files will only be uploaded after you click Submit Registration.' : 'Chọn ảnh chụp thực tế nông trại hoặc file PDF chứng nhận VietGAP. Tệp sẽ chỉ được tải lên sau khi bạn bấm Gửi đăng ký.'}
           folder="mycropdiary/evidence"
