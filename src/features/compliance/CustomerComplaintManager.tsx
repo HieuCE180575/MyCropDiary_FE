@@ -260,8 +260,8 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
           </h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
             {lang === 'en'
-              ? 'Staff & Owner can log customer complaints; only Farm Owner can resolve complaints (UC-48.4) or record product recalls (UC-48.5, BR-100) for '
-              : 'Nhân viên & Chủ trại ghi nhận khiếu nại; riêng Chủ trang trại duyệt giải quyết (UC-48.4) và thu hồi lô hàng (UC-48.5, BR-100) cho '}
+              ? 'Staff & Owner can log customer complaints; only Farm Owner can resolve complaints or record product recalls for '
+              : 'Nhân viên & Chủ trại ghi nhận khiếu nại; riêng Chủ trang trại duyệt giải quyết và thu hồi lô hàng cho '}
             <strong>{farmName}</strong>
           </p>
         </div>
@@ -351,7 +351,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
                             type="button"
                             className="table-icon-btn primary"
                             onClick={() => openResolveModal(log)}
-                            title={lang === 'en' ? 'Resolve Complaint (UC-48.4)' : 'Giải quyết khiếu nại (UC-48.4)'}
+                            title={lang === 'en' ? 'Resolve Complaint' : 'Giải quyết khiếu nại'}
                           >
                             <CheckCircle2 size={15} />
                           </button>
@@ -359,7 +359,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
                             type="button"
                             className="table-icon-btn edit"
                             onClick={() => openRecallModal(log)}
-                            title={lang === 'en' ? 'Record Product Recall (UC-48.5)' : 'Thu hồi lô sản phẩm (UC-48.5)'}
+                            title={lang === 'en' ? 'Record Product Recall' : 'Thu hồi lô sản phẩm'}
                           >
                             <RotateCcw size={15} />
                           </button>
@@ -538,7 +538,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
       <Modal
         open={Boolean(resolveTarget)}
         onClose={() => setResolveTarget(null)}
-        title={lang === 'en' ? 'Resolve Customer Complaint (UC-48.4)' : 'Giải quyết khiếu nại khách hàng (UC-48.4)'}
+        title={lang === 'en' ? 'Resolve Customer Complaint' : 'Giải quyết khiếu nại khách hàng'}
         style={{ maxWidth: '560px', width: '95vw' }}
       >
         <form onSubmit={(e) => void handleResolveSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -592,7 +592,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
       <Modal
         open={Boolean(recallTarget)}
         onClose={() => setRecallTarget(null)}
-        title={lang === 'en' ? 'Record Product Recall (UC-48.5 / BR-100)' : 'Ghi nhận thu hồi lô sản phẩm (UC-48.5 / BR-100)'}
+        title={lang === 'en' ? 'Record Product Recall' : 'Ghi nhận thu hồi lô sản phẩm'}
         style={{ maxWidth: '560px', width: '95vw' }}
       >
         <form onSubmit={(e) => void handleRecallSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -601,7 +601,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
               <strong>{recallTarget.customerName}</strong> — Mã lô: <strong>{recallTarget.lotCode || 'N/A'}</strong>
               {recallTarget.harvestedQuantity != null && (
                 <div style={{ color: '#b91c1c', fontWeight: 600, marginTop: '4px' }}>
-                  Giới hạn BR-100: Khối lượng thu hồi không được vượt quá sản lượng lô ({formatNumber(recallTarget.harvestedQuantity, lang)} {recallTarget.harvestedUnit || 'kg'}).
+                  Lưu ý: Khối lượng thu hồi không được vượt quá sản lượng lô ({formatNumber(recallTarget.harvestedQuantity, lang)} {recallTarget.harvestedUnit || 'kg'}).
                 </div>
               )}
             </div>

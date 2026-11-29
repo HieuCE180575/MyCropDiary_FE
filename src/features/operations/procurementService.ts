@@ -34,7 +34,8 @@ export interface UpdateSupplierPayload {
 }
 
 export interface PurchaseItemPayload {
-  materialId: number;
+  materialId?: number;
+  materialName?: string;
   quantity: number;
   unitCost: number;
   warehouseId?: number;

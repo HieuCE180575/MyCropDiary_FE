@@ -7,6 +7,7 @@ import { TablePagination } from '../../shared/components/TablePagination';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../shared/components/Icon';
 import { Modal } from '../../shared/components/Modal';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { EditableSelectCombobox } from '../../shared/components/EditableSelectCombobox';
 import { formatDateTime as uiFormatDateTime } from '../../shared/format/formatters';
 
@@ -71,6 +72,39 @@ export function FarmingActivitiesPage() {
   const { selectedFarm } = useFarmWorkspace();
   const detailLoader = useDetailRequest(selectedFarm?.id);
   const [seasons, setSeasons] = useState<CropSeasonResp[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<FarmingActivity | null>(null);
+  const [deletingActivity, setDeletingActivity] = useState(false);
+
+  const isActivityNotStarted = (act: FarmingActivity): boolean => {
+    const raw = act.startedAt;
+    if (!raw) return false;
+    const parsed = new Date(raw).getTime();
+    return Number.isFinite(parsed) && parsed > Date.now();
+  };
+
+  const handleConfirmDeleteActivity = async () => {
+    if (!deleteTarget) return;
+    setDeletingActivity(true);
+    try {
+      await apiRequest<ApiResponse<void>>(`/farming-activities/${deleteTarget.id}`, {
+        method: 'DELETE',
+      });
+      setActivities((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      if (selectedActivity?.id === deleteTarget.id) {
+        setSelectedActivity(null);
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteTarget(null);
+      window.alert(
+        lang === 'en'
+          ? (err instanceof Error ? err.message : 'Unable to delete farming activity.')
+          : (err instanceof Error ? err.message : 'Không thể xóa hoạt động canh tác.')
+      );
+    } finally {
+      setDeletingActivity(false);
+    }
+  };
   const [seasonId, setSeasonId] = useState<number | ''>('');
   const [seasonBlocks, setSeasonBlocks] = useState<CropSeasonBlockResp[]>([]);
   const [activities, setActivities] = useState<FarmingActivity[]>([]);
@@ -916,6 +950,18 @@ export function FarmingActivitiesPage() {
                               <Icon name="edit" size={15} />
                               <span className="sr-only">{(lang === 'en' ? "Edit" : "Chỉnh sửa")}</span>
                             </button>
+                            {isActivityNotStarted(act) && (
+                              <button
+                                type="button"
+                                className="table-icon-btn danger"
+                                title={lang === 'en' ? 'Delete scheduled activity (not started yet)' : 'Xóa hoạt động (chưa bắt đầu)'}
+                                aria-label={lang === 'en' ? `Delete ${act.activityName}` : `Xóa ${act.activityName}`}
+                                onClick={() => setDeleteTarget(act)}
+                              >
+                                <Icon name="trash" size={15} />
+                                <span className="sr-only">{lang === 'en' ? 'Delete' : 'Xóa'}</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1363,6 +1409,22 @@ export function FarmingActivitiesPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={lang === 'en' ? 'Delete Scheduled Activity?' : 'Xóa hoạt động chưa bắt đầu?'}
+        description={
+          lang === 'en'
+            ? `Are you sure you want to delete "${deleteTarget?.activityName ?? ''}"? Only activities scheduled in the future (not started yet) can be deleted.`
+            : `Bạn có chắc muốn xóa hoạt động "${deleteTarget?.activityName ?? ''}" không? Chỉ các hoạt động chưa bắt đầu mới có thể xóa.`
+        }
+        confirmLabel={lang === 'en' ? 'Delete' : 'Xóa hoạt động'}
+        cancelLabel={lang === 'en' ? 'Cancel' : 'Hủy'}
+        tone="danger"
+        loading={deletingActivity}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDeleteActivity()}
+      />
     </section>
   );
 }

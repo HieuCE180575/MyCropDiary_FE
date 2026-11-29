@@ -131,7 +131,7 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
   const handleDeleteEquipment = async (eq: FarmEquipmentResp) => {
     const confirmMsg = lang === 'en'
       ? `Delete/deactivate equipment "${eq.equipmentName}"?`
-      : `Xóa thiết bị "${eq.equipmentName}"? (Nếu đã có nhật ký bảo dưỡng, thiết bị sẽ chuyển sang trạng thái INACTIVE theo BR-20)`;
+      : `Xóa thiết bị "${eq.equipmentName}"? (Nếu đã có nhật ký bảo dưỡng, thiết bị sẽ chuyển sang trạng thái INACTIVE)`;
     if (!window.confirm(confirmMsg)) return;
     setErrorMsg(null);
     try {
@@ -240,7 +240,7 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 4px', color: 'var(--color-primary-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Settings2 size={18} color="#047857" />
-              {lang === 'en' ? 'Farm Equipment Catalog (UC-46)' : 'Danh mục thiết bị nông trại (UC-46)'}
+              {lang === 'en' ? 'Farm Equipment Catalog' : 'Danh mục thiết bị nông trại'}
             </h3>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
               {isOwner
@@ -453,50 +453,43 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
 
       {/* Modal 1: Owner-only Create/Edit Equipment */}
       <Modal
+        structured
         open={isEquipModalOpen}
         onClose={() => setIsEquipModalOpen(false)}
         title={editingEquipment
           ? (lang === 'en' ? 'Edit Farm Equipment' : 'Cập nhật thiết bị nông trại')
           : (lang === 'en' ? 'Add Farm Equipment' : 'Thêm thiết bị vào danh mục')}
-        style={{ maxWidth: '560px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleSaveEquipment(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Equipment Code' : 'Mã thiết bị'} *
-              </label>
-              <input
-                className="ui-input"
-                type="text"
-                required
-                placeholder="VD: BP-01, CAN-02..."
-                value={equipCode}
-                onChange={(e) => setEquipCode(e.target.value)}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Type' : 'Phân loại'} *
-              </label>
-              <select
-                className="ui-select"
-                value={equipType}
-                onChange={(e) => setEquipType(e.target.value as typeof equipType)}
-              >
-                <option value="sprayer">Bình phun thuốc BVTV</option>
-                <option value="scale">Cân điện tử / Dụng cụ đo</option>
-                <option value="irrigation">Hệ thống tưới nhỏ giọt</option>
-                <option value="machinery">Máy móc nông nghiệp</option>
-                <option value="other">Thiết bị khác</option>
-              </select>
-            </div>
-          </div>
+        <form onSubmit={(e) => void handleSaveEquipment(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Equipment Code *' : 'Mã thiết bị *'}</span>
+            <input
+              className="ui-input"
+              type="text"
+              required
+              placeholder="VD: BP-01, CAN-02..."
+              value={equipCode}
+              onChange={(e) => setEquipCode(e.target.value)}
+            />
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Equipment Name' : 'Tên thiết bị'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Type *' : 'Phân loại *'}</span>
+            <select
+              className="ui-select"
+              value={equipType}
+              onChange={(e) => setEquipType(e.target.value as typeof equipType)}
+            >
+              <option value="sprayer">Bình phun thuốc BVTV</option>
+              <option value="scale">Cân điện tử / Dụng cụ đo</option>
+              <option value="irrigation">Hệ thống tưới nhỏ giọt</option>
+              <option value="machinery">Máy móc nông nghiệp</option>
+              <option value="other">Thiết bị khác</option>
+            </select>
+          </label>
+
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Equipment Name *' : 'Tên thiết bị *'}</span>
             <input
               className="ui-input"
               type="text"
@@ -505,13 +498,11 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={equipName}
               onChange={(e) => setEquipName(e.target.value)}
             />
-          </div>
+          </label>
 
           {editingEquipment && (
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Status' : 'Trạng thái'}
-              </label>
+            <label className="structured-field-card">
+              <span>{lang === 'en' ? 'Status' : 'Trạng thái'}</span>
               <select
                 className="ui-select"
                 value={equipStatus}
@@ -521,24 +512,22 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
                 <option value="MAINTENANCE">Đang bảo dưỡng (MAINTENANCE)</option>
                 <option value="INACTIVE">Ngưng sử dụng (INACTIVE)</option>
               </select>
-            </div>
+            </label>
           )}
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Notes' : 'Ghi chú kỹ thuật'}
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Notes' : 'Ghi chú kỹ thuật'}</span>
             <textarea
               className="ui-input"
-              rows={2}
+              rows={3}
               placeholder="Vị trí đặt thiết bị, thông số kỹ thuật..."
               value={equipNotes}
               onChange={(e) => setEquipNotes(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <Button variant="secondary" type="button" onClick={() => setIsEquipModalOpen(false)} disabled={savingEquip}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setIsEquipModalOpen(false)} disabled={savingEquip}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={savingEquip}>
@@ -550,46 +539,38 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
 
       {/* Modal 2: Staff + Owner Record Maintenance / Cleaning Log */}
       <Modal
+        structured
         open={isLogModalOpen}
         onClose={() => setIsLogModalOpen(false)}
         title={lang === 'en' ? 'Log Equipment Cleaning & Maintenance' : 'Ghi chép vệ sinh & Bảo dưỡng thiết bị'}
-        style={{ maxWidth: '650px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleAddLog(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Date' : 'Ngày thực hiện'} *
-              </label>
-              <input
-                className="ui-input"
-                type="date"
-                required
-                value={actionDate}
-                onChange={(e) => setActionDate(e.target.value)}
-              />
-            </div>
+        <form onSubmit={(e) => void handleAddLog(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Date *' : 'Ngày thực hiện *'}</span>
+            <input
+              className="ui-input"
+              type="date"
+              required
+              value={actionDate}
+              onChange={(e) => setActionDate(e.target.value)}
+            />
+          </label>
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Activity type' : 'Hoạt động'} *
-              </label>
-              <select
-                className="ui-select"
-                value={actionType}
-                onChange={(e) => setActionType(e.target.value as typeof actionType)}
-              >
-                <option value="rinse_cleaning">Súc rửa vệ sinh bình phun thuốc</option>
-                <option value="calibration">Hiệu chuẩn cân / Bút đo pH, EC</option>
-                <option value="maintenance_repair">Bảo dưỡng định kỳ / Sửa chữa</option>
-              </select>
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Activity type *' : 'Hoạt động *'}</span>
+            <select
+              className="ui-select"
+              value={actionType}
+              onChange={(e) => setActionType(e.target.value as typeof actionType)}
+            >
+              <option value="rinse_cleaning">Súc rửa vệ sinh bình phun thuốc</option>
+              <option value="calibration">Hiệu chuẩn cân / Bút đo pH, EC</option>
+              <option value="maintenance_repair">Bảo dưỡng định kỳ / Sửa chữa</option>
+            </select>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Select Equipment from Catalog' : 'Chọn thiết bị từ danh mục trang trại'}
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Select Equipment from Catalog' : 'Chọn thiết bị từ danh mục trang trại'}</span>
             <select
               className="ui-select"
               value={selectedEquipmentId}
@@ -602,14 +583,12 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
                 </option>
               ))}
             </select>
-          </div>
+          </label>
 
           {!selectedEquipmentId && (
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                  {lang === 'en' ? 'Equipment Name' : 'Tên thiết bị / Dụng cụ'} *
-                </label>
+            <>
+              <label className="structured-field-card">
+                <span>{lang === 'en' ? 'Equipment Name *' : 'Tên thiết bị / Dụng cụ *'}</span>
                 <input
                   className="ui-input"
                   type="text"
@@ -618,11 +597,10 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
                   value={manualEquipmentName}
                   onChange={(e) => setManualEquipmentName(e.target.value)}
                 />
-              </div>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                  {lang === 'en' ? 'Code (optional)' : 'Mã thiết bị'}
-                </label>
+              </label>
+
+              <label className="structured-field-card">
+                <span>{lang === 'en' ? 'Code (optional)' : 'Mã thiết bị'}</span>
                 <input
                   className="ui-input"
                   type="text"
@@ -630,45 +608,37 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
                   value={manualEquipmentCode}
                   onChange={(e) => setManualEquipmentCode(e.target.value)}
                 />
-              </div>
-            </div>
+              </label>
+            </>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Rinse Water Handling (BR-99)' : 'Xử lý nước súc rửa (BR-99)'} *
-              </label>
-              <select
-                className="ui-select"
-                value={rinseWaterHandling}
-                onChange={(e) => setRinseWaterHandling(e.target.value as typeof rinseWaterHandling)}
-              >
-                <option value="holding_tank">Đổ vào bể chứa quy định</option>
-                <option value="diluted_field">Pha loãng phun lại trên ruộng</option>
-                <option value="special_pit">Hố xử lý chuyên dụng</option>
-              </select>
-            </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Rinse Water Handling *' : 'Xử lý nước súc rửa *'}</span>
+            <select
+              className="ui-select"
+              value={rinseWaterHandling}
+              onChange={(e) => setRinseWaterHandling(e.target.value as typeof rinseWaterHandling)}
+            >
+              <option value="holding_tank">Đổ vào bể chứa quy định</option>
+              <option value="diluted_field">Pha loãng phun lại trên ruộng</option>
+              <option value="special_pit">Hố xử lý chuyên dụng</option>
+            </select>
+          </label>
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Safety status after action' : 'Tình trạng an toàn'} *
-              </label>
-              <select
-                className="ui-select"
-                value={isSafeForUse ? 'true' : 'false'}
-                onChange={(e) => setIsSafeForUse(e.target.value === 'true')}
-              >
-                <option value="true">Đạt chuẩn an toàn / Sẵn sàng sử dụng</option>
-                <option value="false">Chưa đạt / Cần kiểm tra khắc phục</option>
-              </select>
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Safety status after action *' : 'Tình trạng an toàn *'}</span>
+            <select
+              className="ui-select"
+              value={isSafeForUse ? 'true' : 'false'}
+              onChange={(e) => setIsSafeForUse(e.target.value === 'true')}
+            >
+              <option value="true">Đạt chuẩn an toàn / Sẵn sàng sử dụng</option>
+              <option value="false">Chưa đạt / Cần kiểm tra khắc phục</option>
+            </select>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Technician / Performer' : 'Người thực hiện'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Technician / Performer *' : 'Người thực hiện *'}</span>
             <input
               className="ui-input"
               type="text"
@@ -677,12 +647,10 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={performerName}
               onChange={(e) => setPerformerName(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Details / Calibration Result' : 'Nội dung chi tiết / Kết quả kiểm chuẩn'}
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Details / Calibration Result' : 'Nội dung chi tiết / Kết quả kiểm chuẩn'}</span>
             <textarea
               className="ui-input"
               rows={3}
@@ -690,10 +658,10 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={logNotes}
               onChange={(e) => setLogNotes(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-            <Button variant="secondary" type="button" onClick={() => setIsLogModalOpen(false)} disabled={savingLog}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setIsLogModalOpen(false)} disabled={savingLog}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={savingLog}>

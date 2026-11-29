@@ -176,7 +176,7 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
             {lang === 'en'
               ? 'Record collection, triple rinsing, and safe disposal/handover of chemical waste containers for '
-              : 'Ghi chép thu gom, súc rửa 3 lần và lưu trữ/bàn giao xử lý chất thải nguy hại (UC-47, BR-98) cho '}
+              : 'Ghi chép thu gom, súc rửa 3 lần và lưu trữ/bàn giao xử lý chất thải nguy hại cho '}
             <strong>{farmName}</strong>
           </p>
         </div>
@@ -282,95 +282,80 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
 
       {/* Create / Edit Modal */}
       <Modal
+        structured
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingLog
           ? (lang === 'en' ? 'Update Hazardous Waste Record' : 'Cập nhật nhật ký rác thải nguy hại')
           : (lang === 'en' ? 'Log Hazardous Waste & Container Disposal' : 'Ghi chép thu gom vỏ bao bì & Rác thải nguy hại')}
-        style={{ maxWidth: '650px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Date of collection' : 'Ngày thu gom'} *
-              </label>
-              <input
-                className="ui-input"
-                type="date"
-                required
-                value={collectionDate}
-                onChange={(e) => setCollectionDate(e.target.value)}
-              />
-            </div>
+        <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Date of collection *' : 'Ngày thu gom *'}</span>
+            <input
+              className="ui-input"
+              type="date"
+              required
+              value={collectionDate}
+              onChange={(e) => setCollectionDate(e.target.value)}
+            />
+          </label>
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Waste category' : 'Loại rác thải'} *
-              </label>
-              <select
-                className="ui-select"
-                value={wasteType}
-                onChange={(e) => setWasteType(e.target.value as typeof wasteType)}
-              >
-                <option value="pesticide_bottle">Vỏ chai/lọ thuốc BVTV</option>
-                <option value="fertilizer_pack">Bao bì phân bón hóa học</option>
-                <option value="medical">Rác thải y tế / kiểm nghiệm</option>
-                <option value="other">Rác thải nguy hại khác</option>
-              </select>
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Waste category *' : 'Loại rác thải *'}</span>
+            <select
+              className="ui-select"
+              value={wasteType}
+              onChange={(e) => setWasteType(e.target.value as typeof wasteType)}
+            >
+              <option value="pesticide_bottle">Vỏ chai/lọ thuốc BVTV</option>
+              <option value="fertilizer_pack">Bao bì phân bón hóa học</option>
+              <option value="medical">Rác thải y tế / kiểm nghiệm</option>
+              <option value="other">Rác thải nguy hại khác</option>
+            </select>
+          </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Quantity' : 'Số lượng'} *
-              </label>
-              <input
-                className="ui-input"
-                type="number"
-                min="0.01"
-                step="any"
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value ? Number(e.target.value) : '')}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Unit' : 'Đơn vị'} *
-              </label>
-              <input
-                className="ui-input"
-                type="text"
-                required
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              />
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Quantity *' : 'Số lượng *'}</span>
+            <input
+              className="ui-input"
+              type="number"
+              min="0.01"
+              step="any"
+              required
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value ? Number(e.target.value) : '')}
+            />
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Storage or disposal method' : 'Hình thức lưu trữ / Xử lý'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Unit *' : 'Đơn vị *'}</span>
+            <input
+              className="ui-input"
+              type="text"
+              required
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+            />
+          </label>
+
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Storage or disposal method *' : 'Hình thức lưu trữ / Xử lý *'}</span>
             <select
               className="ui-select"
               value={disposalMethod}
               onChange={(e) => setDisposalMethod(e.target.value as typeof disposalMethod)}
             >
               <option value="store_holding">Lưu trữ bể chứa bê tông kín có khóa nắp (Quy chuẩn VietGAP)</option>
-              <option value="transfer_contractor">Đã bàn giao đơn vị dịch vụ xử lý chất thải độc hại (BR-98)</option>
+              <option value="transfer_contractor">Đã bàn giao đơn vị dịch vụ xử lý chất thải độc hại</option>
               <option value="incinerate_farm">Xử lý tại trang trại theo quy định</option>
             </select>
-          </div>
+          </label>
 
           {disposalMethod === 'transfer_contractor' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                  {lang === 'en' ? 'Disposal contractor (BR-98)' : 'Đơn vị tiếp nhận xử lý (BR-98)'} *
-                </label>
+            <>
+              <label className="structured-field-card">
+                <span>{lang === 'en' ? 'Disposal contractor *' : 'Đơn vị tiếp nhận xử lý *'}</span>
                 <input
                   className="ui-input"
                   type="text"
@@ -379,11 +364,10 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
                   value={contractorName}
                   onChange={(e) => setContractorName(e.target.value)}
                 />
-              </div>
-              <div>
-                <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                  {lang === 'en' ? 'Handover Receipt No. (BR-98)' : 'Số biên bản bàn giao (BR-98)'} *
-                </label>
+              </label>
+
+              <label className="structured-field-card">
+                <span>{lang === 'en' ? 'Handover Receipt No. *' : 'Số biên bản bàn giao *'}</span>
                 <input
                   className="ui-input"
                   type="text"
@@ -392,14 +376,12 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
                   value={handoverReceiptNo}
                   onChange={(e) => setHandoverReceiptNo(e.target.value)}
                 />
-              </div>
-            </div>
+              </label>
+            </>
           )}
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Collector / Technical staff' : 'Người thực hiện / Ghi chép'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Collector / Technical staff *' : 'Người thực hiện / Ghi chép *'}</span>
             <input
               className="ui-input"
               type="text"
@@ -408,23 +390,21 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
               value={collectorName}
               onChange={(e) => setCollectorName(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Notes / Source location' : 'Ghi chú / Khu vực phát sinh & Quy trình súc rửa'}
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Notes / Source location' : 'Ghi chú / Khu vực phát sinh & Quy trình súc rửa'}</span>
             <textarea
               className="ui-input"
-              rows={2}
+              rows={3}
               placeholder="VD: Lô A1 - Đã súc rửa 3 lần theo quy định VietGAP và lưu vào bể chứa..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-            <Button variant="secondary" type="button" onClick={() => setIsModalOpen(false)} disabled={saving}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setIsModalOpen(false)} disabled={saving}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={saving}>

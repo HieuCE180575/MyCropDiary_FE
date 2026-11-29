@@ -358,22 +358,25 @@ export const VIETGAP_CRITERIA_KNOWLEDGE: Record<string, VietGapCriterionKnowledg
 };
 
 /**
- * Danh sách 16 tiêu chí được Hệ thống MyCropDiary tự động đối soát từ CSDL
- * (Nhật ký phân thuốc, thời gian cách ly PHI, kho bãi, đất nước, thu hoạch, đào tạo, lưu trữ).
+ * Danh sách 19 tiêu chí được Hệ thống MyCropDiary tự động đối soát từ CSDL
+ * (Nhật ký phân thuốc, thời gian cách ly PHI, kho bãi, đất nước, thu hoạch, đào tạo, rác thải nguy hại, vệ sinh thiết bị, lưu trữ).
  */
 export const AUTO_EVALUATED_CODES = new Set<string>([
   'VG-NL-01',
   'VG-NL-03',
   'VG-CS-01',
+  'VG-CS-03',
   'VG-CS-04',
   'VG-PB-01',
   'VG-PB-03',
   'VG-TV-01',
   'VG-TV-02',
+  'VG-TV-04',
   'VG-TH-01',
   'VG-TX-01',
   'VG-TX-02',
   'VG-TX-03',
+  'VG-AT-04',
   'VG-HS-01',
   'VG-HS-02',
   'VG-HS-05',

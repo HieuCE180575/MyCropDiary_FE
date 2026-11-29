@@ -91,8 +91,9 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
     return () => controller.abort();
   }, [isCreateOpen, farmId, materialsRetry]);
   const [newItems, setNewItems] = useState<PurchaseItemPayload[]>([
-    { materialId: 0, quantity: 10, unitCost: 50000 },
+    { materialId: undefined, materialName: '', quantity: 10, unitCost: 50000 },
   ]);
+  const [openMaterialIdx, setOpenMaterialIdx] = useState<number | null>(null);
   const [submittingCreate, setSubmittingCreate] = useState(false);
 
   const loadData = async () => {
@@ -220,25 +221,61 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
   };
 
   const handleAddItemRow = () => {
-    setNewItems((prev) => [...prev, { materialId: 0, quantity: 1, unitCost: 10000 }]);
+    setNewItems((prev) => [...prev, { materialId: undefined, materialName: '', quantity: 1, unitCost: 10000 }]);
   };
 
   const handleRemoveItemRow = (index: number) => {
     if (newItems.length <= 1) return;
     setNewItems((prev) => prev.filter((_, i) => i !== index));
+    setOpenMaterialIdx((prev) => (prev === index ? null : prev !== null && prev > index ? prev - 1 : prev));
   };
 
-  const handleItemChange = (index: number, field: keyof PurchaseItemPayload, value: number) => {
+  const handleItemChange = (index: number, field: keyof PurchaseItemPayload, value: number | string | undefined) => {
     setNewItems((prev) =>
       prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
     );
   };
 
+  const handleMaterialInputChange = (index: number, rawText: string) => {
+    const trimmedLower = rawText.trim().toLocaleLowerCase();
+    const exact = trimmedLower
+      ? materialOptions.find((m) => m.materialName.trim().toLocaleLowerCase() === trimmedLower)
+      : undefined;
+    setNewItems((prev) =>
+      prev.map((item, i) =>
+        i === index
+          ? { ...item, materialId: exact ? exact.id : undefined, materialName: rawText }
+          : item
+      )
+    );
+    setOpenMaterialIdx(index);
+  };
+
+  const handleSelectMaterialOption = (index: number, material: { id: number; materialName: string }) => {
+    setNewItems((prev) =>
+      prev.map((item, i) =>
+        i === index ? { ...item, materialId: material.id, materialName: material.materialName } : item
+      )
+    );
+    setOpenMaterialIdx(null);
+  };
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!farmId) return;
-    if (newItems.length === 0 || newItems.some(item => !materialOptions.some(material => material.id === item.materialId))) {
-      setNotification({ text: lang === 'en' ? 'Select a material for every item.' : 'Vui lòng chọn vật tư cho từng mặt hàng.', type: 'error' });
+    const normalizedItems: PurchaseItemPayload[] = newItems.map((item) => {
+      const typed = (item.materialName ?? '').trim();
+      const matched =
+        (item.materialId ? materialOptions.find((m) => m.id === item.materialId) : undefined) ??
+        (typed ? materialOptions.find((m) => m.materialName.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) : undefined);
+      if (matched) {
+        return { materialId: matched.id, quantity: item.quantity, unitCost: item.unitCost, warehouseId: item.warehouseId };
+      }
+      return { materialName: typed, quantity: item.quantity, unitCost: item.unitCost, warehouseId: item.warehouseId };
+    });
+
+    if (normalizedItems.length === 0 || normalizedItems.some((item) => !item.materialId && !item.materialName)) {
+      setNotification({ text: lang === 'en' ? 'Select or enter a material name for every item.' : 'Vui lòng chọn hoặc nhập tên vật tư cho từng mặt hàng.', type: 'error' });
       return;
     }
     setNotification(null);
@@ -250,21 +287,23 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
         referenceNo: newReferenceNo.trim() || undefined,
         warehouseReceiptNo: newWarehouseReceiptNo.trim() || undefined,
         notes: newNotes.trim() || undefined,
-        items: newItems,
+        items: normalizedItems,
       };
       const created = await recordInputPurchase(farmId, payload);
       setPurchases((prev) => [created, ...prev]);
+      setMaterialsRetry((v) => v + 1);
       setNotification({
         text: (message("Recorded material purchase \"{value1}\" successfully!", { value1: created.referenceNo || (lang === 'en' ? 'Material purchase' : 'Phiếu mua vật tư') })),
         type: 'success',
       });
       setIsCreateOpen(false);
+      setOpenMaterialIdx(null);
       // Reset form
       setNewSupplierId('');
       setNewReferenceNo('');
       setNewWarehouseReceiptNo('');
       setNewNotes('');
-      setNewItems([{ materialId: 0, quantity: 10, unitCost: 50000 }]);
+      setNewItems([{ materialId: undefined, materialName: '', quantity: 10, unitCost: 50000 }]);
     } catch (err) {
       setNotification({
         text: (lang === 'en' ? err instanceof Error ? translate(err.message) : "Unable to record material purchase." : err instanceof Error ? err.message : 'Không thể ghi nhận phiếu mua vật tư.'),
@@ -826,17 +865,132 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
               </div>
 
               {materialsError && <div role="alert" className="form-error-banner">{materialsError} <Button onClick={() => setMaterialsRetry(value => value + 1)}>{lang === 'en' ? 'Retry' : 'Thử lại'}</Button></div>}
-              {!materialsLoading && !materialsError && materialOptions.length === 0 && <p>{lang === 'en' ? 'No materials available. Add a material to the catalog first.' : 'Chưa có vật tư. Vui lòng thêm vật tư vào danh mục trước.'}</p>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {newItems.map((item, idx) => (
+                {newItems.map((item, idx) => {
+                  const query = (item.materialName ?? '').trim().toLocaleLowerCase();
+                  const filteredMaterials = query
+                    ? materialOptions.filter((m) => m.materialName.toLocaleLowerCase().includes(query))
+                    : materialOptions;
+                  const exactMatch = query
+                    ? materialOptions.find((m) => m.materialName.trim().toLocaleLowerCase() === query)
+                    : undefined;
+                  const isNewCustom = Boolean(query && !exactMatch);
+                  const isDropdownOpen = openMaterialIdx === idx && !materialsLoading;
+
+                  return (
                   <div key={idx} className="purchase-item-row">
-                    <label className="structured-field-card">
-                    <span>{lang === 'en' ? 'Material' : 'Vật tư'}</span>
-                    <select className="ui-select" required value={item.materialId || ''} disabled={materialsLoading || Boolean(materialsError)}
-                      onChange={e => handleItemChange(idx, 'materialId', Number(e.target.value))}>
-                      <option value="">{materialsLoading ? (lang === 'en' ? 'Loading materials...' : 'Đang tải vật tư...') : (lang === 'en' ? 'Select material' : 'Chọn vật tư')}</option>
-                      {materialOptions.map(material => <option key={material.id} value={material.id}>{material.materialName}</option>)}
-                    </select>
+                    <label className="structured-field-card" style={{ position: 'relative' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                      <span>{lang === 'en' ? 'Material' : 'Vật tư'}</span>
+                      {isNewCustom && (
+                        <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
+                          {lang === 'en' ? 'New' : 'Mới'}
+                        </span>
+                      )}
+                    </span>
+                    <input
+                      type="text"
+                      className="ui-input"
+                      required
+                      autoComplete="off"
+                      disabled={materialsLoading}
+                      placeholder={materialsLoading ? (lang === 'en' ? 'Loading materials...' : 'Đang tải vật tư...') : (lang === 'en' ? 'Type to filter or enter new...' : 'Gõ tìm hoặc nhập mới + Enter...')}
+                      value={item.materialName ?? (item.materialId ? (materialOptions.find((m) => m.id === item.materialId)?.materialName ?? '') : '')}
+                      onFocus={() => setOpenMaterialIdx(idx)}
+                      onBlur={() => window.setTimeout(() => setOpenMaterialIdx((prev) => (prev === idx ? null : prev)), 150)}
+                      onChange={(e) => handleMaterialInputChange(idx, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (exactMatch) {
+                            handleSelectMaterialOption(idx, exactMatch);
+                          } else if (filteredMaterials.length === 1) {
+                            handleSelectMaterialOption(idx, filteredMaterials[0]);
+                          } else if (query) {
+                            handleItemChange(idx, 'materialName', (item.materialName ?? '').trim());
+                            setOpenMaterialIdx(null);
+                          }
+                        } else if (e.key === 'Escape') {
+                          setOpenMaterialIdx(null);
+                        }
+                      }}
+                    />
+                    {isDropdownOpen && (
+                      <div
+                        role="listbox"
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 4px)',
+                          left: 0,
+                          right: 0,
+                          zIndex: 50,
+                          background: '#ffffff',
+                          border: '1px solid var(--color-border)',
+                          borderRadius: '10px',
+                          boxShadow: '0 10px 24px rgba(15, 23, 42, 0.14)',
+                          maxHeight: '210px',
+                          overflowY: 'auto',
+                          padding: '4px',
+                        }}
+                      >
+                        {filteredMaterials.map((material) => (
+                          <button
+                            key={material.id}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectMaterialOption(idx, material);
+                            }}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '7px 10px',
+                              border: 'none',
+                              borderRadius: '7px',
+                              background: item.materialId === material.id ? '#ecfdf5' : 'transparent',
+                              color: item.materialId === material.id ? '#065f46' : 'var(--color-text)',
+                              fontWeight: item.materialId === material.id ? 600 : 400,
+                              fontSize: '13px',
+                              cursor: 'pointer',
+                              display: 'block',
+                            }}
+                          >
+                            {material.materialName}
+                          </button>
+                        ))}
+                        {isNewCustom && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleItemChange(idx, 'materialName', (item.materialName ?? '').trim());
+                              setOpenMaterialIdx(null);
+                            }}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '7px 10px',
+                              border: 'none',
+                              borderTop: filteredMaterials.length > 0 ? '1px solid #f1f5f9' : 'none',
+                              borderRadius: '7px',
+                              background: '#f0fdf4',
+                              color: '#047857',
+                              fontWeight: 600,
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                              display: 'block',
+                            }}
+                          >
+                            + {lang === 'en' ? `Use new material: "${(item.materialName ?? '').trim()}"` : `Thêm vật tư mới: "${(item.materialName ?? '').trim()}"`}
+                          </button>
+                        )}
+                        {filteredMaterials.length === 0 && !isNewCustom && (
+                          <div style={{ padding: '8px 10px', fontSize: '12.5px', color: 'var(--color-muted)' }}>
+                            {lang === 'en' ? 'Type a material name and press Enter' : 'Nhập tên vật tư mới rồi nhấn Enter'}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     </label>
                     <label className="structured-field-card">
                     <span>{lang === 'en' ? 'Quantity' : 'Số lượng'}</span>
@@ -872,7 +1026,8 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
                       <Icon name="trash" size={15} />
                     </button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
