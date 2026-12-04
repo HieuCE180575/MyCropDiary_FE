@@ -61,6 +61,7 @@ export function App() {
             <Route path="/farms/registrations/:registrationId" element={<ModuleAccess module={farmModule}><FarmRegistrationDetailPage /></ModuleAccess>} />
             <Route path="/farms/:farmId" element={<ModuleAccess module={farmModule}><FarmDetailRoute /></ModuleAccess>} />
             <Route path="/workers" element={<Navigate to="/members" replace />} />
+            <Route path="/harvest" element={<Navigate to="/harvests" replace />} />
             <Route path="/zones" element={<ZoneListPage />} />
             <Route path="/zones/new" element={<ZoneFormPage mode="create" />} />
             <Route path="/zones/:zoneId" element={<ZoneDetailPage />} />

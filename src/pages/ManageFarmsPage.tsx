@@ -131,7 +131,7 @@ export function ManageFarmsPage() {
     && `${row.name} ${row.address} ${row.code}`.toLocaleLowerCase().includes(keyword.trim().toLocaleLowerCase()));
   const pagination = usePagination(filtered, JSON.stringify([keyword, status, role]));
   const create = <Link className="ui-button ui-button--primary" to="/farms/new"><Icon name="plus" />{t(isOwner ? 'farms.add' : 'farms.register')}</Link>;
-  return <section className="farm-registration-page">
+  return <section className="farm-registration-page manage-farms-page">
     <PageHeading title={t('Farm Management')} description={t('farms.description')}>
       {!loading && !error && create}
     </PageHeading>

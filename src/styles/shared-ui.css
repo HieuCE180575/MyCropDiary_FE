@@ -1237,7 +1237,8 @@ button, input, select, textarea { font-family: inherit; }
   color: #111827 !important;
 }
 
-.farm-registration-page.harvest-page {
+.farm-registration-page.harvest-page,
+.farm-registration-page.manage-farms-page {
   width: 100%;
   max-width: none;
   min-width: 0;

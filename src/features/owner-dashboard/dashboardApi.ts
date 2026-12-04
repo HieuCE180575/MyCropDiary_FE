@@ -30,10 +30,12 @@ export async function loadOwnerDashboard(farmId: number, signal: AbortSignal) {
     getFarmById(farmId, signal), fetchBlocks(farmId), fetchZonesByFarm(farmId), getFarmStaffList(farmId, { status: 'ACTIVE' }),
     readPages<DashboardSeason>(`/farms/${farmId}/crop-seasons`, signal),
     read<{ items: { materialUsageId: number; materialName: string; quantity: number; unit: string; usedAt: string }[] }>(`/material-usages?farmId=${farmId}&page=0&size=5&sort=usedAt,desc`, signal),
-    read<{ items: { farmTaskId: number; taskName: string; dueDate?: string | null; startDate?: string | null; taskStatus?: string | null; blockName?: string | null; assigneeName?: string | null }[] }>(`/farm-tasks?farmId=${farmId}&page=0&size=10`, signal),
+    read<{ items: { taskId: number; taskName: string; dueAt?: string | null; startsAt?: string | null; status?: string | null; blockName?: string | null; assignees?: { fullName?: string | null }[] | null }[] }>(`/farms/${farmId}/tasks?page=0&size=10`, signal),
+    read<{ soilPh?: number | null; moisturePercent?: number | null; blockName?: string | null; assessedAt?: string | null }[]>(`/farms/${farmId}/soil-assessments`, signal),
+    read<{ waterPh?: number | null; temperatureC?: number | null; blockName?: string | null; assessedAt?: string | null }[]>(`/farms/${farmId}/water-assessments`, signal),
   ] as const);
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  const labels = ['thông tin trang trại', 'lô đất', 'khu sản xuất', 'nhân sự', 'mùa vụ', 'sử dụng vật tư', 'công việc'];
+  const labels = ['thông tin trang trại', 'lô đất', 'khu sản xuất', 'nhân sự', 'mùa vụ', 'sử dụng vật tư', 'công việc', 'đánh giá đất', 'đánh giá nước'];
   const issues = results.flatMap((result, index) => result.status === 'rejected' ? [labels[index]] : []);
   const farm = valueOrNull(results[0]);
   const blocks = valueOrNull(results[1])?.filter(block => block.farmId == null || block.farmId === farmId) ?? null;
@@ -48,13 +50,24 @@ export async function loadOwnerDashboard(farmId: number, signal: AbortSignal) {
   const crops = allocationFailed || seasons === null ? null : aggregateCropAreas(seasons, allocations.flatMap(result => result.status === 'fulfilled' ? result.value : []));
   const materialPage = valueOrNull(results[5]);
   const taskPage = valueOrNull(results[6]);
+  const soilList = valueOrNull(results[7]) ?? [];
+  const waterList = valueOrNull(results[8]) ?? [];
+  const latestSoil = soilList[0] ?? null;
+  const latestWater = waterList[0] ?? null;
+  const environment = latestSoil || latestWater ? {
+    temperatureC: latestWater?.temperatureC ?? null,
+    moisturePercent: latestSoil?.moisturePercent ?? null,
+    soilPh: latestSoil?.soilPh ?? null,
+    waterPh: latestWater?.waterPh ?? null,
+    blockName: latestSoil?.blockName ?? latestWater?.blockName ?? null,
+  } : null;
   const upcomingTasks = (Array.isArray(taskPage?.items) ? taskPage.items : [])
-    .filter((t) => !['completed', 'cancelled', 'done'].includes((t.taskStatus || '').toLowerCase()))
+    .filter((t) => !['completed', 'cancelled', 'done'].includes((t.status || '').toLowerCase()))
     .slice(0, 4)
     .map((t) => ({
-      date: (t.dueDate || t.startDate || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      date: (t.dueAt || t.startsAt || new Date().toISOString().slice(0, 10)).slice(0, 10),
       name: t.taskName,
-      detail: [t.blockName, t.assigneeName].filter(Boolean).join(' · ') || 'Công việc canh tác',
+      detail: [t.blockName, t.assignees?.[0]?.fullName].filter(Boolean).join(' · ') || 'Công việc canh tác',
       icon: 'check' as const,
     }));
   const recent: RecentRecord[] = (Array.isArray(materialPage?.items) ? materialPage.items : []).map(usage => ({
@@ -65,7 +78,7 @@ export async function loadOwnerDashboard(farmId: number, signal: AbortSignal) {
     if (season.createdAt) recent.push({ id: 'season-' + season.cropSeasonId, title: 'Thêm mùa vụ mới', detail: season.seasonName, at: season.createdAt, icon: 'sprout', to: '/crop-seasons' });
   }
   return {
-    farm, blocks, zones, seasons, crops, issues, upcomingTasks,
+    farm, blocks, zones, seasons, crops, issues, upcomingTasks, environment,
     staffCount: staff === null ? null : new Set(staff.filter(member => member.status === 'ACTIVE' && member.farmRole === 'STAFF').map(member => member.userId)).size,
     recent: recent.filter(record => Number.isFinite(new Date(record.at).getTime())).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 4),
   };
