@@ -1,3 +1,23 @@
+/**
+ * @file AIAssistantPage.tsx
+ * @description Trang chính của phân hệ Trợ lý AI Nông nghiệp VietGAP (toàn màn hình),
+ * tích hợp 4 tab nghiệp vụ tương ứng với các route `/ai`, `/ai-history`, `/ai-feedback`, `/ai-drafts`:
+ *
+ * 1. Tab `ai` (Trò chuyện cùng AI):
+ *    - Khung chat đầy đủ với lịch sử tin nhắn, render Markdown qua `FormattedAIMessage`,
+ *      hiển thị tên model AI, nguồn quy chuẩn VietGAP, nút nhập giọng nói (Web Speech API),
+ *      danh sách câu hỏi gợi ý nhanh, và nút "Báo cáo câu trả lời" trên từng phản hồi của AI.
+ * 2. Tab `ai-history` (Lịch sử & Tìm kiếm hội thoại):
+ *    - Liệt kê các phiên tư vấn đã lưu, hỗ trợ tìm kiếm theo từ khóa, mở lại để tiếp tục hỏi đáp,
+ *      hoặc xóa phiên hội thoại (kèm hộp thoại xác nhận `ConfirmDialog`).
+ * 3. Tab `ai-feedback` (Phản hồi & Lịch sử báo cáo):
+ *    - Xem lịch sử các đánh giá/báo cáo đã gửi và phản hồi từ ban chuyên môn, chỉnh sửa đánh giá cũ,
+ *      và gửi đóng góp ý kiến chung.
+ * 4. Tab `ai-drafts` (Dự thảo nhật ký AI):
+ *    - Tự động sinh các bản nháp công việc canh tác gợi ý theo mùa vụ đang chọn của trang trại,
+ *      lưu trạng thái duyệt/hủy vào `localStorage`, và khi người dùng bấm "Xác nhận ghi nhật ký"
+ *      sẽ gọi API `POST /farming-activities` để biến bản nháp thành bản ghi nhật ký canh tác chính thức.
+ */
 import { TabList, tabPanelProps } from '../../shared/components/TabList';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { StatusBadge } from '../../shared/components/StatusBadge';
@@ -40,51 +60,92 @@ import {
   type AIFeedbackItem,
 } from './aiService';
 
+/**
+ * Cấu trúc một bản nháp hoạt động canh tác do AI đề xuất theo mùa vụ.
+ */
 interface AIDraft {
+  /** Mã định danh duy nhất của bản nháp (gắn theo farmId + cropSeasonId + loại công việc) */
   id: string;
+  /** Loại hoạt động canh tác (VD: Fertilizing, Monitoring) */
   activityType: string;
+  /** Tiêu đề công việc gợi ý */
   title: string;
+  /** Ngày đề xuất thực hiện (định dạng YYYY-MM-DD) */
   recommendedDate: string;
+  /** Vật tư / dụng cụ khuyến cáo theo VietGAP */
   suggestedMaterial: string;
+  /** Lý do AI đưa ra đề xuất này */
   reason: string;
+  /** Trạng thái xử lý của người dùng: chờ duyệt / đã xác nhận lưu nhật ký / đã hủy */
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
+/**
+ * Props của trang `AIAssistantPage`.
+ */
 interface AIAssistantPageProps {
+  /** Tab mặc định được kích hoạt tương ứng với route hiện tại */
   initialTab?: 'ai' | 'ai-history' | 'ai-feedback' | 'ai-drafts';
 }
 
+/**
+ * Kiểu mở rộng của `AIMessageItem` cho phép gắn thêm khóa đa ngôn ngữ UI (`uiMessageKey`) nếu cần.
+ */
 type AssistantMessage = AIMessageItem & { uiMessageKey?: string };
 
+/**
+ * Trang quản lý & tương tác toàn diện với Trợ lý AI Nông nghiệp VietGAP.
+ *
+ * @param props.initialTab - Tab hiển thị ban đầu (mặc định `'ai'`).
+ */
 export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
   const { lang, t: translate } = useLanguage();
+  // Trang trại đang chọn trong workspace — được gửi kèm `farmId` khi hỏi AI và dùng để tải mùa vụ ở tab Drafts
   const { selectedFarm } = useFarmWorkspace();
   const navigate = useNavigate();
+  // Tab hiện tại đồng bộ trực tiếp với URL route (`/ai`, `/ai-history`, `/ai-feedback`, `/ai-drafts`)
   const activeTab = initialTab;
   const setActiveTab = (tab: NonNullable<AIAssistantPageProps['initialTab']>) => {
     if (tab !== activeTab) navigate(`/${tab}`);
   };
 
-  // Chat & Conversation states
+  // =========================================================================
+  // 1. NHÓM STATE QUẢN LÝ CHAT & LỊCH SỬ HỘI THOẠI
+  // =========================================================================
+  /** Danh sách toàn bộ phiên hội thoại AI của người dùng */
   const [conversations, setConversations] = useState<AIConversationItem[]>([]);
+  /** ID phiên hội thoại đang được mở để trò chuyện (null nếu chưa chọn phiên nào) */
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
+  /** Danh sách tin nhắn trong phiên hội thoại hiện tại */
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  /** Nội dung câu hỏi người dùng đang nhập */
   const [inputQuestion, setInputQuestion] = useState('');
+  /** Cờ trạng thái AI đang xử lý trả lời (hiển thị banner loading & khóa gửi trùng) */
   const [isTyping, setIsTyping] = useState(false);
+  /** Từ khóa tìm kiếm trong tab Lịch sử hội thoại */
   const [searchHistoryQuery, setSearchHistoryQuery] = useState('');
+  /** Cờ đang tải danh sách lịch sử hội thoại */
   const [loadingHistory, setLoadingHistory] = useState(false);
+  /** ID phiên hội thoại đang chờ người dùng xác nhận xóa trong `ConfirmDialog` */
   const [deleteConversationId, setDeleteConversationId] = useState<number | null>(null);
+  /** Cờ đang thực thi API xóa hội thoại */
   const [deletingConversation, setDeletingConversation] = useState(false);
 
+  // Tích hợp nhận diện giọng nói tiếng Việt (Web Speech API) cho ô nhập câu hỏi Chat AI
   const { isListening, transcript, startListening, stopListening, isSupported } = useVoiceRecognition();
+  // Lưu phần text người dùng đã gõ trước khi bật micro để ghép nối transcript vào phía sau
   const voiceBaseInputRef = useRef('');
 
+  // Tự động cập nhật ô nhập câu hỏi khi Web Speech API trả về transcript mới
   useEffect(() => {
     if (!transcript) return;
     const base = voiceBaseInputRef.current;
     setInputQuestion(base ? `${base} ${transcript}` : transcript);
   }, [transcript]);
 
+  /**
+   * Bật/tắt micro ghi âm câu hỏi trong khung Chat AI.
+   */
   const handleToggleVoice = () => {
     if (isListening) {
       stopListening();
@@ -94,27 +155,49 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
-  // Reporting / Feedback state
+  // =========================================================================
+  // 2. NHÓM STATE QUẢN LÝ PHẢN HỒI / BÁO CÁO CHẤT LƯỢNG CÂU TRẢ LỜI AI
+  // =========================================================================
+  /** Danh sách lịch sử phản hồi & báo cáo AI của người dùng */
   const [feedbackHistory, setFeedbackHistory] = useState<AIFeedbackItem[]>([]);
+  /** Nội dung form "Đóng góp ý kiến chung" ở tab Phản hồi */
   const [feedbackText, setFeedbackText] = useState('');
+  /** Cờ hiển thị thông báo đã gửi góp ý chung thành công (tự tắt sau 3 giây) */
   const [feedbackSent, setFeedbackSent] = useState(false);
+  /** Tin nhắn AI đang được mở modal báo cáo chất lượng (null = đóng modal) */
   const [reportingMessage, setReportingMessage] = useState<AssistantMessage | null>(null);
+  /** Số sao đánh giá (1–5) trong modal báo cáo tin nhắn AI */
   const [reportRating, setReportRating] = useState<number>(3);
+  /** Lý do báo cáo / đề xuất cải thiện trong modal báo cáo */
   const [reportReason, setReportReason] = useState<string>('');
+  /** Cờ đang gửi API báo cáo tin nhắn AI */
   const [submittingReport, setSubmittingReport] = useState<boolean>(false);
+  /** Bản ghi phản hồi cũ đang được mở modal chỉnh sửa (null = đóng modal) */
   const [editingFeedback, setEditingFeedback] = useState<AIFeedbackItem | null>(null);
+  /** Số sao mới trong modal chỉnh sửa phản hồi */
   const [editRating, setEditRating] = useState<number>(5);
+  /** Nội dung nhận xét mới trong modal chỉnh sửa phản hồi */
   const [editReason, setEditReason] = useState<string>('');
+  /** Cờ đang gửi API cập nhật phản hồi */
   const [submittingEdit, setSubmittingEdit] = useState<boolean>(false);
+  /** Thông báo toast toàn trang (thành công / lỗi, tự ẩn sau 3.5 giây) */
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  // Drafts state (UC automation) — generated dynamically from selected crop season & persisted in localStorage
+  // =========================================================================
+  // 3. NHÓM STATE QUẢN LÝ DỰ THẢO NHẬT KÝ AI (AI DRAFTS)
+  // =========================================================================
+  /** Danh sách mùa vụ thuộc trang trại đang chọn để gắn bản nháp khi xác nhận */
   const [draftSeasons, setDraftSeasons] = useState<CropSeasonResp[]>([]);
+  /** ID mùa vụ đích đang chọn trên dropdown của tab Dự thảo AI */
   const [draftSeasonId, setDraftSeasonId] = useState<number | ''>('');
+  /** ID bản nháp đang được gọi API lưu thành nhật ký canh tác (dùng cho trạng thái loading nút) */
   const [approvingDraftId, setApprovingDraftId] = useState<string | null>(null);
+  /** Cờ đang gửi API góp ý chung (chống double-submit) */
   const [submittingGeneralFeedback, setSubmittingGeneralFeedback] = useState(false);
 
+  /** Tạo khóa `localStorage` riêng theo `farmId` để lưu trạng thái duyệt/hủy của các bản nháp AI */
   const getDraftStorageKey = (farmId?: number | null) => `mcd_ai_draft_statuses_${farmId ?? 'none'}`;
+  /** Đọc bản đồ trạng thái (`draftId -> status`) đã lưu trong `localStorage` của trang trại */
   const loadSavedDraftStatuses = (farmId?: number | null): Record<string, 'PENDING' | 'APPROVED' | 'REJECTED'> => {
     try {
       const raw = window.localStorage?.getItem(getDraftStorageKey(farmId));
@@ -123,17 +206,20 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       return {};
     }
   };
+  /** Lưu bền vững trạng thái `'APPROVED'` hoặc `'REJECTED'` của một bản nháp xuống `localStorage` */
   const persistDraftStatus = (farmId: number | null | undefined, draftId: string, status: 'APPROVED' | 'REJECTED') => {
     try {
       const next = { ...loadSavedDraftStatuses(farmId), [draftId]: status };
       window.localStorage?.setItem(getDraftStorageKey(farmId), JSON.stringify(next));
     } catch {
-      // Ignore storage errors
+      // Bỏ qua nếu trình duyệt chặn localStorage (chế độ ẩn danh / hết dung lượng)
     }
   };
 
+  /** Danh sách bản nháp canh tác AI được sinh động theo mùa vụ đang chọn */
   const [drafts, setDrafts] = useState<AIDraft[]>([]);
 
+  // Tự động sinh danh sách bản nháp gợi ý canh tác VietGAP mỗi khi trang trại, mùa vụ đích hoặc ngôn ngữ thay đổi
   useEffect(() => {
     const selectedSeason = draftSeasons.find((s) => s.cropSeasonId === Number(draftSeasonId));
     if (!selectedFarm?.id || !selectedSeason) {
@@ -179,23 +265,30 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     setDrafts(generated);
   }, [selectedFarm?.id, draftSeasonId, draftSeasons, lang]);
 
-  // Load conversations on mount
+  // Tải danh sách phiên hội thoại AI ngay khi component được mount lần đầu
   useEffect(() => {
     void loadConversations();
   }, []);
 
-  // Load feedback history when opening feedback tab
+  // Tự động tải lịch sử phản hồi mỗi khi người dùng chuyển sang tab Phản hồi & Báo cáo
   useEffect(() => {
     if (activeTab === 'ai-feedback') {
       void loadFeedbackHistory();
     }
   }, [activeTab]);
 
+  /**
+   * Hiển thị thanh thông báo (toast) ở đầu trang và tự động ẩn sau 3.5 giây.
+   */
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  /**
+   * Gọi API tải danh sách các phiên hội thoại AI của người dùng (có hỗ trợ tìm kiếm theo `keyword`).
+   * Nếu chưa chọn phiên nào và đang tải mặc định (không tìm kiếm), tự động mở phiên gần nhất (`list[0]`).
+   */
   const loadConversations = async (keyword?: string) => {
     setLoadingHistory(true);
     try {
@@ -205,22 +298,29 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
         await selectConversation(list[0].conversationId);
       }
     } catch {
-      // Ignore if offline
+      // Bỏ qua lỗi khi offline để giao diện vẫn hoạt động bình thường
     } finally {
       setLoadingHistory(false);
     }
   };
 
+  /**
+   * Chọn một phiên hội thoại theo `convId` và gọi API tải toàn bộ lịch sử tin nhắn bên trong.
+   */
   const selectConversation = async (convId: number) => {
     setActiveConversationId(convId);
     try {
       const detail = await fetchAIConversationDetail(convId);
       setMessages(detail.messages || []);
     } catch {
-      // Fallback
+      // Giữ nguyên trạng thái hiện tại nếu tải chi tiết thất bại
     }
   };
 
+  /**
+   * Tạo một phiên hội thoại AI mới trên Backend, đưa lên đầu danh sách,
+   * kích hoạt phiên đó và chuyển về tab Chat AI.
+   */
   const handleStartNewConversation = async () => {
     try {
       const title = `Hội thoại tư vấn VietGAP ${uiFormatDate(new Date(), lang)}`;
@@ -235,15 +335,26 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Gọi API lấy danh sách lịch sử các phản hồi / báo cáo AI của người dùng.
+   */
   const loadFeedbackHistory = async () => {
     try {
       const history = await fetchMyAIFeedbackHistory();
       setFeedbackHistory(history);
     } catch {
-      // Fallback
+      // Bỏ qua nếu không tải được lịch sử phản hồi
     }
   };
 
+  /**
+   * Xử lý gửi câu hỏi của người dùng lên Trợ lý AI:
+   * 1. Validate câu hỏi khác rỗng và không có yêu cầu nào đang chạy (`isTyping`).
+   * 2. Dừng micro nếu đang ghi âm, xóa ô nhập, thêm tin nhắn người dùng tạm thời (Optimistic UI).
+   * 3. Nếu đã có `activeConversationId` -> gọi `askAIInConversation`;
+   *    ngược lại -> gọi `askAIQuick` để Backend tự tạo phiên mới, cập nhật `activeConversationId` và tải lại danh sách phiên.
+   * 4. Nếu lỗi kết nối/quá tải -> thêm tin nhắn fallback từ hệ thống để thông báo rõ cho người dùng.
+   */
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = inputQuestion.trim();
@@ -254,6 +365,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     setInputQuestion('');
     setIsTyping(true);
 
+    // Hiển thị ngay câu hỏi của người dùng lên khung chat (Optimistic UI)
     const tempUserMsg: AIMessageItem = {
       messageId: Date.now(),
       conversationId: activeConversationId || 0,
@@ -266,15 +378,17 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     try {
       let aiResp: AIMessageItem;
       if (activeConversationId) {
+        // Gửi tiếp vào phiên đang mở để duy trì ngữ cảnh hội thoại
         aiResp = await askAIInConversation(activeConversationId, q, selectedFarm?.id);
       } else {
+        // Chưa có phiên -> gọi hỏi nhanh để Backend khởi tạo phiên mới và trả về conversationId
         aiResp = await askAIQuick(q, selectedFarm?.id);
         setActiveConversationId(aiResp.conversationId);
         await loadConversations();
       }
       setMessages((prev) => [...prev, aiResp]);
     } catch (err) {
-      // In case backend or AI API is temporarily unreachable/overloaded
+      // Trường hợp Backend hoặc dịch vụ AI tạm thời không phản hồi/quá tải -> tạo tin nhắn fallback
       const errMsg = err instanceof Error && err.message ? err.message : '';
       const fallbackText = lang === 'en'
         ? (errMsg || 'AI Assistant service is temporarily busy or unreachable. Please try asking again.')
@@ -294,12 +408,19 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Mở modal báo cáo chất lượng cho một tin nhắn trả lời cụ thể của AI, reset mặc định 3 sao và lý do rỗng.
+   */
   const handleOpenReportModal = (msg: AIMessageItem) => {
     setReportingMessage(msg);
     setReportRating(3);
     setReportReason('');
   };
 
+  /**
+   * Gửi báo cáo chất lượng câu trả lời AI lên Backend (`reportAIMessage`),
+   * đóng modal và tải lại danh sách lịch sử phản hồi.
+   */
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reportingMessage || !reportReason.trim()) return;
@@ -317,6 +438,10 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Xóa một phiên hội thoại AI theo `convId`.
+   * Nếu phiên bị xóa chính là phiên đang mở thì reset `activeConversationId` và danh sách tin nhắn.
+   */
   const handleDeleteConversation = async (convId: number) => {
     if (deletingConversation) return;
     setDeletingConversation(true);
@@ -336,12 +461,19 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Mở modal chỉnh sửa một bản ghi phản hồi đã gửi trước đó, điền sẵn số sao và nội dung cũ.
+   */
   const handleStartEditFeedback = (fb: AIFeedbackItem) => {
     setEditingFeedback(fb);
     setEditRating(fb.rating || 5);
     setEditReason(fb.feedbackText || '');
   };
 
+  /**
+   * Lưu thay đổi số sao và nội dung nhận xét cho phản hồi AI (`updateAIFeedback`),
+   * đóng modal và làm mới lịch sử phản hồi.
+   */
   const handleSubmitEditFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingFeedback || !editReason.trim()) return;
@@ -359,6 +491,13 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Gửi góp ý chung về Trợ lý AI ở tab Phản hồi:
+   * - Backend yêu cầu gắn phản hồi với một `messageId` của AI, nên hàm tự tìm tin nhắn AI gần nhất
+   *   trong phiên hiện tại (hoặc trong phiên mới nhất nếu chưa mở chat).
+   * - Nếu người dùng chưa từng trò chuyện với AI -> báo lỗi hướng dẫn hỏi ít nhất 1 câu trước.
+   * - Gửi qua `reportAIMessage(messageId, 5, trimmed)` và tải lại lịch sử phản hồi.
+   */
   const handleGeneralFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = feedbackText.trim();
@@ -366,10 +505,12 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
 
     setSubmittingGeneralFeedback(true);
     try {
+      // Tìm ngược từ cuối danh sách để lấy tin nhắn AI gần nhất có messageId hợp lệ
       let targetAssistantMsg = [...messages]
         .reverse()
         .find((m) => m.senderType === 'assistant' && m.messageId > 0);
 
+      // Nếu state `messages` hiện tại chưa có, thử tải chi tiết phiên hội thoại mới nhất để tìm
       if (!targetAssistantMsg && conversations.length > 0) {
         const detail = await fetchAIConversationDetail(conversations[0].conversationId);
         targetAssistantMsg = [...(detail.messages || [])]
@@ -409,6 +550,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  // Tải danh sách mùa vụ của trang trại đang chọn (dùng cho tab Dự thảo AI), ưu tiên chọn sẵn mùa vụ đang `active`
   useEffect(() => {
     if (!selectedFarm?.id) {
       setDraftSeasons([]);
@@ -426,9 +568,16 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       .catch(() => {
         if (!cancelled) setDraftSeasons([]);
       });
+    // Cờ cleanup tránh cập nhật state nếu người dùng đổi trang trại hoặc unmount trước khi API trả về
     return () => { cancelled = true; };
   }, [selectedFarm?.id]);
 
+  /**
+   * Xác nhận một bản nháp AI và lưu chính thức vào Nhật ký hoạt động canh tác (`POST /farming-activities`):
+   * - Kiểm tra đã chọn trang trại và mùa vụ đích (`draftSeasonId`).
+   * - Gọi API tạo hoạt động canh tác mới với dữ liệu lấy từ bản nháp AI.
+   * - Lưu trạng thái `'APPROVED'` vào `localStorage` và cập nhật UI.
+   */
   const handleApproveDraft = async (draftId: string) => {
     const draft = drafts.find((d) => d.id === draftId);
     if (!draft || approvingDraftId) return;
@@ -472,6 +621,9 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
+  /**
+   * Từ chối / hủy bỏ một bản nháp AI (lưu trạng thái `'REJECTED'` vào `localStorage` để không hiện lại nút duyệt).
+   */
   const handleRejectDraft = (draftId: string) => {
     persistDraftStatus(selectedFarm?.id, draftId, 'REJECTED');
     setDrafts((prev) =>
@@ -519,13 +671,13 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
         ]} />
 
       {/* =========================================================
-          TAB 1: AI CHAT
+          TAB 1: TRÒ CHUYỆN CÙNG TRỢ LÝ AI (AI CHAT)
          ========================================================= */}
       {activeTab === 'ai' && (
         <div {...tabPanelProps('ai', 'ai')} className="ai-chat-layout">
-          {/* Main Chat Box */}
+          {/* Khung Chat chính bên trái: danh sách tin nhắn + thanh nhập câu hỏi & micro */}
           <div className="panel ai-chat-panel">
-            {/* Messages feed */}
+            {/* Vùng hiển thị lịch sử tin nhắn của phiên hội thoại hiện tại */}
             <div className="ai-message-feed">
               {messages.length === 0 ? (
                 <div style={{ textAlign: 'center', margin: 'auto', color: 'var(--color-muted)' }}>
@@ -608,7 +760,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
               )}
             </div>
 
-            {/* Input Bar */}
+            {/* Thanh nhập câu hỏi: input text + nút micro Web Speech API + nút Gửi */}
             <form className="ai-chat-input" onSubmit={handleSendMessage}>
               <input aria-label={(lang === 'en' ? "Ask AI about pests, fertilizer dosage, or VietGAP procedures..." : "Hỏi AI về sâu bệnh, liều lượng bón phân hoặc quy trình VietGAP...")} className="ui-input"
                 type="text"
@@ -649,7 +801,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
             </form>
           </div>
 
-          {/* Quick Suggestions Side */}
+          {/* Cột phải: Danh sách câu hỏi gợi ý nhanh & khung thông tin nguồn chuẩn hóa VietGAP */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="panel" style={{ padding: '18px' }}>
               <strong style={{ fontSize: '14px', color: 'var(--color-text)', display: 'block', marginBottom: '10px' }}>
@@ -698,7 +850,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       )}
 
       {/* =========================================================
-          TAB 2: CHAT HISTORY & SEARCH
+          TAB 2: LỊCH SỬ & TÌM KIẾM HỘI THOẠI AI
          ========================================================= */}
       {activeTab === 'ai-history' && (
         <div {...tabPanelProps('ai', 'ai-history')} className="panel" style={{ padding: '24px' }}>
@@ -710,7 +862,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
               </p>
             </div>
 
-            {/* Search My Conversations */}
+            {/* Ô tìm kiếm phiên hội thoại theo từ khóa (gọi API lọc trực tiếp khi gõ) */}
             <div style={{ display: 'flex', gap: '8px', width: 'min(380px, 100%)' }}>
               <input aria-label={(lang === 'en' ? "Search conversations..." : "Tìm kiếm cuộc trò chuyện...")} className="ui-input"
                 type="text"
@@ -800,11 +952,11 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       )}
 
       {/* =========================================================
-          TAB 3: USER FEEDBACK & REPORTS
+          TAB 3: PHẢN HỒI NGƯỜI DÙNG & LỊCH SỬ BÁO CÁO AI
          ========================================================= */}
       {activeTab === 'ai-feedback' && (
         <div {...tabPanelProps('ai', 'ai-feedback')} className="ai-feedback-layout">
-          {/* View Feedback History */}
+          {/* Cột trái: Danh sách lịch sử phản hồi, đánh giá sao và câu trả lời từ Ban chuyên môn */}
           <div className="panel" style={{ padding: '24px' }}>
             <h2 style={{ margin: '0 0 6px', fontSize: '18px', color: 'var(--color-text)' }}>
               {(lang === 'en' ? "Your feedback and report history" : "Lịch sử các phản hồi & Báo cáo của bạn")}
@@ -876,7 +1028,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
             )}
           </div>
 
-          {/* General Feedback Box */}
+          {/* Cột phải: Form đóng góp ý kiến chung cho Trợ lý AI */}
           <div className="panel" style={{ padding: '20px', height: 'fit-content' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: '16px', color: 'var(--color-text)' }}>{(lang === 'en' ? "General feedback" : "Đóng góp ý kiến chung")}</h3>
             <p style={{ margin: '0 0 16px', color: 'var(--color-muted)', fontSize: '13px' }}>
@@ -908,7 +1060,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       )}
 
       {/* =========================================================
-          TAB 4: AI DRAFTS
+          TAB 4: DỰ THẢO NHẬT KÝ CANH TÁC DO AI ĐỀ XUẤT
          ========================================================= */}
       {activeTab === 'ai-drafts' && (
         <div {...tabPanelProps('ai', 'ai-drafts')} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -977,7 +1129,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       )}
 
       {/* =========================================================
-          REPORT MODAL: Report AI Response
+          MODAL BÁO CÁO CHẤT LƯỢNG CÂU TRẢ LỜI AI
          ========================================================= */}
       {reportingMessage && (
         <Modal structured open customLayout onClose={() => setReportingMessage(null)} style={{ width: 'min(540px, 100%)' }}>
@@ -1048,7 +1200,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
           </Modal>
       )}
 
-      {/* Edit Feedback Modal */}
+      {/* Modal chỉnh sửa đánh giá sao & nội dung phản hồi AI đã gửi */}
       {editingFeedback && (
         <Modal structured open customLayout className="modal-form-layout" onClose={() => setEditingFeedback(null)} style={{ width: 'min(520px, 100%)' }}>
           <div className="modal-header">

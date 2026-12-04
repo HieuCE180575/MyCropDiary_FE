@@ -1,3 +1,22 @@
+/**
+ * @file FloatingAIChatbox.tsx
+ * @description Widget khung chat AI nổi (Floating Chatbox) cố định ở góc màn hình,
+ * cho phép người dùng nông trại (USER, OWNER, STAFF) hỏi đáp nhanh với Trợ lý AI VietGAP
+ * ở bất kỳ trang nào mà không cần rời khỏi màn hình làm việc hiện tại.
+ *
+ * Luồng hoạt động chính:
+ * 1. Kiểm tra điều kiện hiển thị (`isEligible`): chỉ hiển thị cho người dùng đã đăng nhập
+ *    và không phải `ADMIN` hệ thống.
+ * 2. Lần đầu mở chatbox (`isOpen === true` & `messages.length === 0`): tự động tải phiên hội thoại
+ *    gần nhất từ Backend (`fetchMyAIConversations` -> `fetchAIConversationDetail`). Nếu chưa có
+ *    hoặc lỗi mạng -> hiển thị tin nhắn chào mặc định.
+ * 3. Gửi câu hỏi (`handleSendMessage`): hỗ trợ nhập tay, bấm chip gợi ý nhanh, hoặc nhập bằng giọng nói
+ *    (`useVoiceRecognition`). Thực hiện Optimistic UI (hiện tin nhắn người dùng ngay lập tức),
+ *    gọi `askAIInConversation` (nếu đã có `conversationId`) hoặc `askAIQuick` (nếu chưa có),
+ *    đồng thời gửi kèm `selectedFarm?.id` làm ngữ cảnh trang trại.
+ * 4. Tự động cuộn xuống tin nhắn mới nhất (`messagesEndRef`) và tự focus ô nhập (`inputRef`) mỗi khi mở/có tin nhắn mới.
+ * 5. Hỗ trợ làm mới / bắt đầu cuộc hội thoại mới (`handleResetConversation`) ngay trong widget.
+ */
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../auth';
 import { useOptionalFarmWorkspace } from '../farm-management/FarmWorkspace';
@@ -15,22 +34,36 @@ import {
 } from './aiService';
 import '../../styles/ai-widget.css';
 
+/**
+ * Component hộp thoại Trợ lý AI dạng nút nổi (Floating Widget) ở góc dưới màn hình.
+ */
 export function FloatingAIChatbox() {
+  // Lấy thông tin người dùng hiện tại để phân quyền hiển thị widget
   const { user } = useAuth();
+  // Lấy ngữ cảnh trang trại đang chọn (tùy chọn vì widget có thể mount ở trang chưa vào workspace)
   const workspace = useOptionalFarmWorkspace();
   const selectedFarm = workspace?.selectedFarm ?? null;
   const { lang } = useLanguage();
 
+  // Trạng thái đóng/mở cửa sổ chatbox nổi
   const [isOpen, setIsOpen] = useState(false);
+  // Danh sách tin nhắn đang hiển thị trong cửa sổ chatbox
   const [messages, setMessages] = useState<AIMessageItem[]>([]);
+  // Nội dung câu hỏi người dùng đang nhập trong ô input
   const [inputQuestion, setInputQuestion] = useState('');
+  // Cờ trạng thái AI đang xử lý câu trả lời (hiển thị hiệu ứng 3 chấm typing & khóa gửi trùng)
   const [isTyping, setIsTyping] = useState(false);
+  // ID phiên hội thoại hiện tại đang gắn với chatbox (null nếu chưa khởi tạo phiên trên server)
   const [conversationId, setConversationId] = useState<number | null>(null);
 
+  // Hook nhận diện giọng nói (Web Speech API tiếng Việt) cho nút micro trong ô nhập chat
   const { isListening, transcript, startListening, stopListening, isSupported } = useVoiceRecognition();
+  // Lưu phần văn bản người dùng đã gõ trước khi bấm micro để nối tiếp transcript mới vào sau
   const voiceBaseInputRef = useRef('');
 
+  // Ref tới thẻ neo cuối danh sách tin nhắn để tự động cuộn mượt xuống đáy
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Ref tới ô input để tự động focus khi mở cửa sổ chatbox
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Khi có kết quả giọng nói, nối tiếp vào nội dung hiện có thay vì xóa form
@@ -40,6 +73,10 @@ export function FloatingAIChatbox() {
     setInputQuestion(base ? `${base} ${transcript}` : transcript);
   }, [transcript]);
 
+  /**
+   * Bật/tắt chế độ nhập câu hỏi bằng giọng nói:
+   * lưu lại text hiện tại trong ô input làm phần gốc trước khi bắt đầu nghe.
+   */
   const handleToggleVoice = () => {
     if (isListening) {
       stopListening();
@@ -53,6 +90,7 @@ export function FloatingAIChatbox() {
   // Nếu là ADMIN hệ thống thì trang /admin đã có trang riêng hoặc theo mong muốn của user là: staff, owner, user
   const isEligible = Boolean(user && user.systemRole?.toUpperCase() !== 'ADMIN');
 
+  // Mỗi khi mở chatbox hoặc có tin nhắn mới -> tự động cuộn xuống cuối và focus ô nhập sau 150ms (đợi animation mở xong)
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
@@ -60,7 +98,8 @@ export function FloatingAIChatbox() {
     }
   }, [isOpen, messages]);
 
-  // Load previous messages or setup welcome message on first open
+  // Lần đầu mở chatbox (chưa có tin nhắn nào trong state):
+  // tải phiên hội thoại gần nhất từ Backend để giữ liền mạch ngữ cảnh; nếu chưa có hoặc lỗi thì hiển thị lời chào mặc định
   useEffect(() => {
     if (!isOpen || messages.length > 0) return;
 
@@ -77,10 +116,10 @@ export function FloatingAIChatbox() {
           }
         }
       } catch {
-        // ignore error and show default greeting
+        // Bỏ qua lỗi mạng/API và chuyển sang hiển thị lời chào mặc định bên dưới
       }
 
-      // Default welcome message
+      // Tin nhắn chào mặc định khi người dùng chưa có lịch sử hội thoại
       const welcome: AIMessageItem = {
         messageId: Date.now(),
         conversationId: 0,
@@ -95,14 +134,28 @@ export function FloatingAIChatbox() {
     })();
   }, [isOpen]);
 
+  /**
+   * Cuộn mượt vùng hiển thị tin nhắn xuống thẻ neo `messagesEndRef` ở cuối cùng.
+   */
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Không render gì nếu người dùng chưa đăng nhập hoặc là ADMIN
   if (!isEligible) {
     return null;
   }
 
+  /**
+   * Gửi câu hỏi lên Trợ lý AI và cập nhật giao diện theo cơ chế Optimistic UI:
+   * - Nhận câu hỏi từ tham số `customText` (khi bấm chip gợi ý nhanh) hoặc từ `inputQuestion`.
+   * - Nếu đang bật micro thì tự động dừng nghe và xóa ô nhập.
+   * - Hiển thị ngay tin nhắn của người dùng, bật trạng thái `isTyping`.
+   * - Gọi `askAIInConversation` nếu đã có `conversationId`, ngược lại gọi `askAIQuick` và lưu lại `conversationId` mới.
+   * - Nếu gọi API lỗi -> hiển thị tin nhắn fallback thân thiện để không làm đơ giao diện.
+   *
+   * @param customText - Câu hỏi truyền trực tiếp từ nút gợi ý nhanh (tùy chọn).
+   */
   const handleSendMessage = async (customText?: string) => {
     const text = (customText ?? inputQuestion).trim();
     if (!text || isTyping) return;
@@ -114,6 +167,7 @@ export function FloatingAIChatbox() {
     }
     setIsTyping(true);
 
+    // Tạo tin nhắn tạm phía client để hiển thị tức thì (Optimistic UI)
     const tempUserMsg: AIMessageItem = {
       messageId: Date.now(),
       conversationId: conversationId || 0,
@@ -126,8 +180,10 @@ export function FloatingAIChatbox() {
     try {
       let aiResp: AIMessageItem;
       if (conversationId) {
+        // Đã có phiên hội thoại -> gửi tiếp trong phiên để AI giữ ngữ cảnh trước đó
         aiResp = await askAIInConversation(conversationId, text, selectedFarm?.id);
       } else {
+        // Chưa có phiên -> gọi hỏi nhanh để Backend tự tạo phiên mới và trả về conversationId
         aiResp = await askAIQuick(text, selectedFarm?.id);
         if (aiResp.conversationId) {
           setConversationId(aiResp.conversationId);
@@ -135,6 +191,7 @@ export function FloatingAIChatbox() {
       }
       setMessages((prev) => [...prev, aiResp]);
     } catch (err) {
+      // Fallback khi mất kết nối hoặc dịch vụ AI quá tải
       const errMsg = err instanceof Error && err.message ? err.message : '';
       const fallbackMsg: AIMessageItem = {
         messageId: Date.now() + 1,
@@ -152,6 +209,10 @@ export function FloatingAIChatbox() {
     }
   };
 
+  /**
+   * Tạo một phiên hội thoại AI hoàn toàn mới trên Backend và reset khung chat về tin nhắn chào mới.
+   * Nếu lỗi tạo phiên thì xóa trắng state cục bộ để lượt gửi tiếp theo tự khởi tạo qua `askAIQuick`.
+   */
   const handleResetConversation = async () => {
     if (isTyping) return;
     try {
@@ -175,6 +236,7 @@ export function FloatingAIChatbox() {
     }
   };
 
+  // Danh sách 3 câu hỏi gợi ý nhanh (Quick Chips) theo ngôn ngữ đang chọn
   const quickQuestions =
     lang === 'en'
       ? ['VietGAP irrigation rules', 'Control fall armyworm', 'Tomato harvest criteria']
@@ -182,8 +244,10 @@ export function FloatingAIChatbox() {
 
   return (
     <div className="ai-floating-widget">
+      {/* Cửa sổ hộp thoại Chat AI nổi — chỉ mount khi isOpen === true */}
       {isOpen && (
         <div className="ai-chatbox-window" role="dialog" aria-label="AI Assistant Chatbox">
+          {/* Thanh tiêu đề cửa sổ chat: avatar bot, trạng thái trực tuyến, nút làm mới & đóng */}
           <div className="ai-chatbox-header">
             <div className="ai-chatbox-title-wrap">
               <div className="ai-chatbox-avatar">
@@ -219,6 +283,7 @@ export function FloatingAIChatbox() {
             </div>
           </div>
 
+          {/* Hàng chip câu hỏi gợi ý nhanh — bấm vào sẽ gửi câu hỏi ngay */}
           <div className="ai-chatbox-chips">
             {quickQuestions.map((q, idx) => (
               <button
@@ -232,17 +297,20 @@ export function FloatingAIChatbox() {
             ))}
           </div>
 
+          {/* Khu vực danh sách tin nhắn hội thoại */}
           <div className="ai-chatbox-messages">
             {messages.map((msg) => (
               <div
                 key={msg.messageId}
                 className={`ai-bubble ${msg.senderType === 'user' ? 'ai-bubble--user' : 'ai-bubble--assistant'}`}
               >
+                {/* Tin nhắn của AI được render qua FormattedAIMessage để định dạng Markdown */}
                 {msg.senderType === 'assistant' ? (
                   <FormattedAIMessage content={msg.messageText} />
                 ) : (
                   <div>{msg.messageText}</div>
                 )}
+                {/* Hiển thị danh sách nguồn quy chuẩn tham chiếu nếu Backend trả về */}
                 {msg.sources && msg.sources.length > 0 && (
                   <div className="ai-bubble-sources">
                     <span>{lang === 'en' ? 'Source: ' : 'Nguồn: '}</span>
@@ -251,6 +319,7 @@ export function FloatingAIChatbox() {
                 )}
               </div>
             ))}
+            {/* Hiệu ứng 3 chấm nhảy khi AI đang xử lý câu trả lời */}
             {isTyping && (
               <div className="ai-bubble-typing">
                 <div className="ai-typing-dot" />
@@ -258,9 +327,11 @@ export function FloatingAIChatbox() {
                 <div className="ai-typing-dot" />
               </div>
             )}
+            {/* Phần tử neo cuối danh sách để scrollIntoView cuộn tự động tới */}
             <div ref={messagesEndRef} />
           </div>
 
+          {/* Thanh chân trang chứa form nhập câu hỏi, nút micro giọng nói và nút gửi */}
           <div className="ai-chatbox-footer">
             <form
               className="ai-chatbox-input-form"
@@ -284,6 +355,7 @@ export function FloatingAIChatbox() {
                 onChange={(e) => setInputQuestion(e.target.value)}
               />
 
+              {/* Nút nhập câu hỏi bằng giọng nói — chỉ hiển thị nếu trình duyệt hỗ trợ Web Speech API */}
               {isSupported && (
                 <button
                   type="button"
@@ -312,7 +384,7 @@ export function FloatingAIChatbox() {
         </div>
       )}
 
-      {/* Floating Toggle Button */}
+      {/* Nút nổi bật/tắt cửa sổ Chatbox AI ở góc màn hình */}
       <button
         type="button"
         className={`ai-floating-btn ${isOpen ? 'ai-floating-btn--open' : ''}`}

@@ -1,73 +1,174 @@
+/**
+ * @file goongMapService.ts
+ * @description Service tích hợp Goong Map API & dữ liệu hành chính Việt Nam cho chức năng Quản lý Trang trại (Farm Management).
+ *
+ * Kiến trúc tổng thể của module:
+ * 1. Quản lý khóa truy cập (API Key & MapTiles Key):
+ *    - Ưu tiên đọc từ biến môi trường Vite (`VITE_GOONG_API_KEY`, `VITE_GOONG_MAPTILES_KEY`).
+ *    - Dự phòng (fallback) sang `localStorage` để linh hoạt cấu hình trên trình duyệt khi cần.
+ * 2. Chuẩn hóa & định dạng địa danh Việt Nam:
+ *    - Bỏ dấu tiếng Việt (`stripVietnameseAccents`), chuẩn hóa so khớp mềm (`normalizeVietnamese`),
+ *      và chuyển đổi tên hành chính sang tiếng Anh (`formatAdminLocationName`).
+ * 3. Dữ liệu hành chính 3 cấp (Tỉnh/Thành phố -> Quận/Huyện -> Phường/Xã):
+ *    - Kết hợp bộ dữ liệu 63 Tỉnh/Thành phố tích hợp sẵn (`VIETNAM_PROVINCES`), cache trong RAM (`Map`),
+ *      API hành chính Việt Nam (`provinces.open-api.vn`) và Goong Place Autocomplete.
+ * 4. Các luồng gọi Goong REST API (đều có cơ chế fallback đa tầng sang OpenStreetMap Nominatim & dữ liệu nội bộ):
+ *    - Autocomplete (`searchGoongAddresses`): gợi ý địa chỉ khi người dùng gõ tìm kiếm.
+ *    - Place Detail (`getGoongPlaceDetail`): đổi `place_id` từ Autocomplete thành tọa độ `(lat, lng)` chính xác.
+ *    - Forward Geocode (`geocodeAddress`): chuyển chuỗi địa chỉ văn bản thành tọa độ `(lat, lng)`.
+ *    - Reverse Geocode (`reverseGeocodeGoong`): chuyển tọa độ `(lat, lng)` trên bản đồ thành địa chỉ + Tỉnh/Quận/Phường.
+ * 5. Tiện ích đa giác ranh giới trang trại (Polygon):
+ *    - Chuyển đổi JSON <-> mảng tọa độ, tính diện tích thực tế (m²) theo công thức Shoelace, và sinh khung đa giác mẫu.
+ */
+
+/**
+ * Đại diện cho một điểm tọa độ địa lý theo hệ WGS84.
+ */
 export interface LatLngPoint {
+  /** Vĩ độ (Latitude), giá trị tại Việt Nam khoảng 8.5° đến 23.4° Bắc. */
   lat: number;
+  /** Kinh độ (Longitude), giá trị tại Việt Nam khoảng 102.1° đến 109.5° Đông. */
   lng: number;
 }
 
+/**
+ * Thông tin một đơn vị hành chính cấp Phường / Xã / Thị trấn.
+ */
 export interface WardOption {
+  /** Mã hành chính của Phường/Xã (dạng chuỗi số hoặc mã fallback nội bộ). */
   code: string;
+  /** Tên hiển thị tiếng Việt đầy đủ (VD: "Phường Ninh Kiều", "Xã Mỹ Khánh"). */
   name: string;
 }
 
+/**
+ * Thông tin một đơn vị hành chính cấp Quận / Huyện / Thị xã / Thành phố thuộc tỉnh.
+ */
 export interface DistrictOption {
+  /** Mã hành chính của Quận/Huyện. */
   code: string;
+  /** Tên hiển thị tiếng Việt đầy đủ. */
   name: string;
+  /** Danh sách Phường/Xã trực thuộc được nhúng sẵn (nếu có trong bộ dữ liệu tĩnh). */
   wards?: WardOption[];
 }
 
+/**
+ * Thông tin một đơn vị hành chính cấp Tỉnh / Thành phố trực thuộc trung ương.
+ */
 export interface ProvinceOption {
+  /** Mã hành chính 2 chữ số của Tỉnh/Thành phố (VD: "01" Hà Nội, "79" TP.HCM, "92" Cần Thơ). */
   code: string;
+  /** Tên hiển thị tiếng Việt đầy đủ. */
   name: string;
+  /** Vĩ độ tâm hành chính của Tỉnh/Thành phố (dùng để định vị bản đồ & tạo location bias). */
   lat: number;
+  /** Kinh độ tâm hành chính của Tỉnh/Thành phố. */
   lng: number;
+  /** Danh sách Quận/Huyện dự phòng được nhúng sẵn cho các tỉnh trọng điểm nông nghiệp. */
   districts?: DistrictOption[];
 }
 
+/**
+ * Một mục gợi ý địa chỉ trả về từ luồng tìm kiếm Autocomplete.
+ */
 export interface GoongPlaceSuggestion {
+  /** Mã định danh địa điểm (`place_id` của Goong, hoặc mã tiền tố `osm-...` / `local-...`). */
   placeId: string;
+  /** Chuỗi địa chỉ đầy đủ để hiển thị hoặc geocode. */
   description: string;
+  /** Phần tên chính (số nhà, tên đường, địa danh nổi bật). */
   mainText: string;
+  /** Phần địa chỉ phụ (Phường/Xã, Quận/Huyện, Tỉnh/Thành phố). */
   secondaryText: string;
+  /** Tên Tỉnh/Thành phố trích xuất được (nếu có). */
   province?: string;
+  /** Tên Quận/Huyện trích xuất được (nếu có). */
   district?: string;
+  /** Tên Phường/Xã trích xuất được (nếu có). */
   ward?: string;
+  /** Vĩ độ sẵn có (thường có ngay với nguồn `osm` hoặc `local`; riêng `goong` cần gọi thêm Place Detail). */
   lat?: number;
+  /** Kinh độ sẵn có. */
   lng?: number;
+  /** Nguồn dữ liệu đã trả về gợi ý này: Goong REST API, OpenStreetMap Nominatim, hay gợi ý cục bộ. */
   source: 'goong' | 'osm' | 'local';
 }
 
+/**
+ * Kết quả chuẩn hóa sau khi thực hiện Place Detail, Forward Geocode hoặc Reverse Geocode.
+ */
 export interface GoongGeocodeResult {
+  /** Vĩ độ đã làm tròn (thường 6 chữ số thập phân, độ chính xác ~0.11m). */
   lat: number;
+  /** Kinh độ đã làm tròn. */
   lng: number;
+  /** Địa chỉ đầy đủ đã định dạng. */
   formattedAddress: string;
+  /** Dòng địa chỉ chi tiết (số nhà, đường, tên địa điểm) dùng để điền vào ô địa chỉ cụ thể. */
   addressLine: string;
+  /** Tên Tỉnh/Thành phố tương ứng với tọa độ. */
   province?: string;
+  /** Tên Quận/Huyện tương ứng với tọa độ. */
   district?: string;
+  /** Tên Phường/Xã tương ứng với tọa độ. */
   ward?: string;
 }
 
+/** Khóa lưu Goong REST API Key trong `localStorage` (dùng khi không cấu hình biến môi trường `.env`). */
 const STORAGE_GOONG_API_KEY = 'mycropdiary_goong_api_key';
+
+/** Khóa lưu Goong MapTiles Key trong `localStorage` (dùng để tải bản đồ vector/vệ tinh Goong JS). */
 const STORAGE_GOONG_MAPTILES_KEY = 'mycropdiary_goong_maptiles_key';
 
+/**
+ * Lấy Goong REST API Key để gọi các endpoint Autocomplete, Place Detail, Geocode và Reverse Geocode.
+ *
+ * Thứ tự ưu tiên:
+ * 1. Biến môi trường Vite `VITE_GOONG_API_KEY` (khai báo trong file `.env`).
+ * 2. Giá trị lưu trong `localStorage` dưới khóa `mycropdiary_goong_api_key`.
+ * 3. Chuỗi rỗng `''` nếu chưa cấu hình (khi đó các hàm sẽ tự động chuyển sang nguồn dự phòng OSM/local).
+ */
 export function getGoongApiKey(): string {
+  // Đọc API key từ biến môi trường Vite tại thời điểm build/runtime
   const envKey = (import.meta.env.VITE_GOONG_API_KEY as string | undefined)?.trim();
   if (envKey) return envKey;
   try {
+    // Fallback: đọc key do người dùng/quản trị viên lưu tạm trong localStorage
     return localStorage.getItem(STORAGE_GOONG_API_KEY)?.trim() || '';
   } catch {
+    // Bỏ qua lỗi trong môi trường bị chặn truy cập storage (VD: chế độ ẩn danh nghiêm ngặt, SSR, test)
     return '';
   }
 }
 
+/**
+ * Lấy Goong MapTiles Key dùng làm `accessToken` để khởi tạo bản đồ Goong JS SDK (`goongjs.Map`).
+ *
+ * Thứ tự ưu tiên:
+ * 1. Biến môi trường Vite `VITE_GOONG_MAPTILES_KEY`.
+ * 2. Giá trị lưu trong `localStorage` dưới khóa `mycropdiary_goong_maptiles_key`.
+ * 3. Nếu không có MapTiles Key riêng thì thử tái sử dụng `getGoongApiKey()`.
+ */
 export function getGoongMaptilesKey(): string {
+  // Ưu tiên lấy MapTiles Key riêng từ biến môi trường Vite
   const envKey = (import.meta.env.VITE_GOONG_MAPTILES_KEY as string | undefined)?.trim();
   if (envKey) return envKey;
   try {
+    // Nếu localStorage không có MapTiles Key riêng thì fallback về Goong API Key chung
     return localStorage.getItem(STORAGE_GOONG_MAPTILES_KEY)?.trim() || getGoongApiKey();
   } catch {
     return '';
   }
 }
 
+/**
+ * Lưu hoặc xóa bộ khóa Goong API Key và MapTiles Key trong `localStorage`.
+ * Nếu truyền chuỗi rỗng (hoặc toàn khoảng trắng), khóa tương ứng sẽ bị xóa khỏi `localStorage`.
+ *
+ * @param apiKey - Goong REST API Key.
+ * @param maptilesKey - Goong MapTiles Key.
+ */
 export function saveGoongKeys(apiKey: string, maptilesKey: string): void {
   try {
     if (apiKey.trim()) {
@@ -81,10 +182,21 @@ export function saveGoongKeys(apiKey: string, maptilesKey: string): void {
       localStorage.removeItem(STORAGE_GOONG_MAPTILES_KEY);
     }
   } catch {
-    // Ignore storage errors in restricted environments
+    // Bỏ qua lỗi ghi storage trong các môi trường bị hạn chế quyền truy cập
   }
 }
 
+/**
+ * Loại bỏ toàn bộ dấu thanh và dấu mũ tiếng Việt khỏi chuỗi đầu vào.
+ *
+ * Cơ chế hoạt động:
+ * - `normalize('NFD')`: tách ký tự có dấu thành ký tự gốc + ký tự dấu tổ hợp (combining diacritical marks).
+ * - Xóa dải Unicode `[\u0300-\u036f]` chứa các dấu tổ hợp.
+ * - Thay riêng chữ `đ`/`Đ` vì ký tự này không phân tách bằng NFD.
+ *
+ * @param str - Chuỗi tiếng Việt gốc.
+ * @returns Chuỗi không dấu tương ứng.
+ */
 export function stripVietnameseAccents(str: string): string {
   return str
     .normalize('NFD')
@@ -93,10 +205,21 @@ export function stripVietnameseAccents(str: string): string {
     .replace(/Đ/g, 'D');
 }
 
+/**
+ * Định dạng tên đơn vị hành chính Việt Nam theo ngôn ngữ hiển thị (`'vi'` hoặc `'en'`).
+ * - Khi `lang === 'vi'`: giữ nguyên tên gốc tiếng Việt.
+ * - Khi `lang === 'en'`: chuyển đổi các tiền tố hành chính (Thành phố, Tỉnh, Quận, Huyện, Phường, Xã...)
+ *   sang hậu tố/tiền tố tiếng Anh chuẩn (VD: "Tỉnh Lâm Đồng" -> "Lam Dong Province", "Quận 1" -> "District 1").
+ *
+ * @param name - Tên đơn vị hành chính gốc tiếng Việt.
+ * @param lang - Ngôn ngữ giao diện hiện tại (`'vi'` | `'en'`).
+ * @returns Tên địa danh đã định dạng phù hợp với ngôn ngữ.
+ */
 export function formatAdminLocationName(name: string, lang: 'vi' | 'en'): string {
   if (!name || lang !== 'en') return name;
   const trimmed = name.trim();
   const normalizedLower = stripVietnameseAccents(trimmed).toLowerCase();
+  // Xử lý riêng hai thành phố lớn có tên tiếng Anh đặc thù
   if (normalizedLower === 'thanh pho ho chi minh' || normalizedLower === 'tp ho chi minh' || normalizedLower === 'ho chi minh') {
     return 'Ho Chi Minh City';
   }
@@ -104,6 +227,7 @@ export function formatAdminLocationName(name: string, lang: 'vi' | 'en'): string
     return 'Hanoi City';
   }
   const plain = stripVietnameseAccents(trimmed);
+  // Bảng quy tắc ánh xạ tiền tố hành chính tiếng Việt (không dấu) sang cấu trúc tiếng Anh
   const rules: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
     [/^Thanh pho\s+(.+)$/i, (m) => `${m[1].trim()} City`],
     [/^TP\.?\s+(.+)$/i, (m) => `${m[1].trim()} City`],
@@ -121,9 +245,18 @@ export function formatAdminLocationName(name: string, lang: 'vi' | 'en'): string
     const match = plain.match(re);
     if (match) return fmt(match);
   }
+  // Nếu không khớp quy tắc tiền tố nào thì trả về chuỗi đã bỏ dấu
   return plain;
 }
 
+/**
+ * Chuẩn hóa tên địa danh tiếng Việt phục vụ so khớp mềm (fuzzy matching).
+ * Thực hiện: bỏ dấu -> chuyển chữ thường -> loại bỏ tiền tố cấp hành chính (Tỉnh, Thành phố, TP., Quận, Huyện, Phường, Xã...).
+ * Ví dụ: `"Thành phố Cần Thơ"` và `"Cần Thơ"` đều chuẩn hóa về `"can tho"`.
+ *
+ * @param str - Chuỗi địa danh cần chuẩn hóa.
+ * @returns Chuỗi lõi viết thường, không dấu, không tiền tố hành chính.
+ */
 export function normalizeVietnamese(str: string): string {
   return str
     .normalize('NFD')
@@ -296,9 +429,19 @@ export const VIETNAM_PROVINCES: ProvinceOption[] = [
   { code: '96', name: 'Tỉnh Cà Mau', lat: 9.176818, lng: 105.152420 },
 ];
 
+/** Bộ nhớ đệm (in-memory cache) lưu danh sách Quận/Huyện theo mã Tỉnh để tránh gọi lại API nhiều lần. */
 const districtCache = new Map<string, DistrictOption[]>();
+
+/** Bộ nhớ đệm (in-memory cache) lưu danh sách Phường/Xã theo cặp khóa `provinceCode__districtCode`. */
 const wardCache = new Map<string, WardOption[]>();
 
+/**
+ * Tìm đối tượng `ProvinceOption` trong danh sách 63 Tỉnh/Thành phố theo mã số hoặc tên (có dấu/không dấu).
+ * Hỗ trợ so khớp linh hoạt 2 chiều (`includes`) để xử lý sự khác biệt cách đặt tên giữa Goong API, OSM và dữ liệu chuẩn.
+ *
+ * @param nameOrCode - Mã tỉnh (VD: `"92"`) hoặc tên tỉnh (VD: `"Cần Thơ"`, `"Thành phố Cần Thơ"`).
+ * @returns Đối tượng tỉnh tương ứng, hoặc `undefined` nếu không tìm thấy.
+ */
 export function findProvinceOption(nameOrCode?: string | null): ProvinceOption | undefined {
   if (!nameOrCode) return undefined;
   const target = normalizeVietnamese(nameOrCode);
@@ -309,18 +452,27 @@ export function findProvinceOption(nameOrCode?: string | null): ProvinceOption |
 
 /**
  * Lấy danh sách Quận/Huyện trực thuộc Tỉnh/Thành phố đã chọn.
- * Kết hợp dữ liệu API hành chính + Goong Map Place Autocomplete để luôn trả về đúng Quận/Huyện của Tỉnh đó.
+ * Áp dụng chiến lược 4 tầng fallback kết hợp cache in-memory để đảm bảo dropdown luôn có dữ liệu:
+ * 1. API hành chính Việt Nam (`provinces.open-api.vn`) với timeout 3.5 giây.
+ * 2. Bộ dữ liệu tĩnh nhúng sẵn trong `VIETNAM_PROVINCES` (nếu có).
+ * 3. Goong Place Autocomplete API (nếu có `VITE_GOONG_API_KEY`) để trích xuất trường `compound.district`.
+ * 4. Danh sách fallback mặc định sinh từ tên tỉnh.
+ *
+ * @param provinceNameOrCode - Tên hoặc mã Tỉnh/Thành phố cần lấy danh sách Quận/Huyện.
+ * @returns Promise chứa mảng `DistrictOption`.
  */
 export async function fetchDistrictsForProvince(provinceNameOrCode: string): Promise<DistrictOption[]> {
   const province = findProvinceOption(provinceNameOrCode);
   if (!province) return [];
 
+  // Kiểm tra cache trong bộ nhớ trước để trả về tức thì
   const cached = districtCache.get(province.code);
   if (cached && cached.length > 0) return cached;
 
-  // 1. Thử tải từ API hành chính Việt Nam (provinces.open-api.vn)
+  // Tầng 1: Tải danh sách đầy đủ từ API hành chính Việt Nam (provinces.open-api.vn, depth=2 lấy kèm districts)
   try {
     const controller = new AbortController();
+    // Giới hạn thời gian chờ 3.5s để không làm treo giao diện nếu API bên thứ 3 chậm
     const timeout = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(`https://provinces.open-api.vn/api/p/${Number(province.code)}?depth=2`, {
       signal: controller.signal,
@@ -338,16 +490,16 @@ export async function fetchDistrictsForProvince(provinceNameOrCode: string): Pro
       }
     }
   } catch {
-    // Fallback to Goong Map / local dataset
+    // Nếu lỗi mạng hoặc timeout -> tự động chuyển xuống các tầng dự phòng bên dưới
   }
 
-  // 2. Nếu có sẵn trong bộ dữ liệu chuẩn của tỉnh
+  // Tầng 2: Sử dụng bộ dữ liệu Quận/Huyện tĩnh đã nhúng sẵn trong VIETNAM_PROVINCES (nếu tỉnh đó có)
   if (province.districts && province.districts.length > 0) {
     districtCache.set(province.code, province.districts);
     return province.districts;
   }
 
-  // 3. Nếu có Goong API Key, truy vấn Goong Place Autocomplete để trích xuất Quận/Huyện của tỉnh đó
+  // Tầng 3: Nếu có Goong API Key, truy vấn Goong Place Autocomplete để trích xuất Quận/Huyện của tỉnh đó
   const apiKey = getGoongApiKey();
   if (apiKey) {
     try {
@@ -358,6 +510,7 @@ export async function fetchDistrictsForProvince(provinceNameOrCode: string): Pro
         const data = (await res.json()) as {
           predictions?: Array<{ compound?: { province?: string; district?: string } }>;
         };
+        // Dùng Set để khử trùng tên Quận/Huyện trả về từ nhiều gợi ý khác nhau
         const districts = new Set<string>();
         for (const p of data.predictions || []) {
           if (p.compound?.district) districts.add(p.compound.district);
@@ -369,11 +522,11 @@ export async function fetchDistrictsForProvince(provinceNameOrCode: string): Pro
         }
       }
     } catch {
-      // ignore
+      // Bỏ qua lỗi mạng/API để tiếp tục xuống tầng fallback cuối
     }
   }
 
-  // 4. Fallback mặc định cho các tỉnh còn lại
+  // Tầng 4: Fallback mặc định cho các tỉnh không có trong dữ liệu tĩnh và không gọi được API ngoài
   const shortName = province.name.replace(/^(Tỉnh|Thành phố)\s+/i, '');
   const fallback: DistrictOption[] = [
     { code: `${province.code}-tp`, name: `Thành phố ${shortName}` },
@@ -386,12 +539,22 @@ export async function fetchDistrictsForProvince(provinceNameOrCode: string): Pro
 }
 
 /**
- * Lấy danh sách Phường/Xã trực thuộc Quận/Huyện đã chọn.
+ * Lấy danh sách Phường/Xã/Thị trấn trực thuộc Quận/Huyện đã chọn.
+ * Áp dụng chiến lược 4 tầng fallback tương tự `fetchDistrictsForProvince`:
+ * 1. API hành chính Việt Nam (`provinces.open-api.vn/api/d/{code}?depth=2`) nếu mã Quận/Huyện là mã số chuẩn.
+ * 2. Dữ liệu Phường/Xã tĩnh nhúng sẵn trong `VIETNAM_PROVINCES`.
+ * 3. Goong Place Autocomplete API trích xuất trường `compound.commune`.
+ * 4. Danh sách Phường/Xã mẫu mặc định.
+ *
+ * @param provinceNameOrCode - Tên hoặc mã Tỉnh/Thành phố cha.
+ * @param districtNameOrCode - Tên hoặc mã Quận/Huyện cần lấy Phường/Xã.
+ * @returns Promise chứa mảng `WardOption`.
  */
 export async function fetchWardsForDistrict(
   provinceNameOrCode: string,
   districtNameOrCode: string
 ): Promise<WardOption[]> {
+  // Tìm đối tượng Tỉnh và danh sách Quận/Huyện tương ứng để ánh xạ ra mã số chuẩn của Quận/Huyện
   const province = findProvinceOption(provinceNameOrCode);
   const districts = province ? await fetchDistrictsForProvince(province.code) : [];
   const targetNorm = normalizeVietnamese(districtNameOrCode);
@@ -403,11 +566,12 @@ export async function fetchWardsForDistrict(
       normalizeVietnamese(d.name).includes(targetNorm)
   );
 
+  // Kiểm tra cache theo cặp khóa Tỉnh + Quận/Huyện
   const cacheKey = `${province?.code || provinceNameOrCode}__${district?.code || districtNameOrCode}`;
   const cached = wardCache.get(cacheKey);
   if (cached && cached.length > 0) return cached;
 
-  // 1. Tải từ API hành chính Việt Nam nếu có mã quận/huyện số
+  // Tầng 1: Tải từ API hành chính Việt Nam nếu mã quận/huyện là chuỗi số hợp lệ (VD: "916")
   if (district && /^\d+$/.test(district.code)) {
     try {
       const controller = new AbortController();
@@ -428,11 +592,11 @@ export async function fetchWardsForDistrict(
         }
       }
     } catch {
-      // Fallback
+      // Lỗi mạng/timeout -> chuyển sang tầng dự phòng
     }
   }
 
-  // 2. Nếu có sẵn trong bộ dữ liệu tĩnh của quận/huyện
+  // Tầng 2: Nếu có sẵn danh sách Phường/Xã trong bộ dữ liệu tĩnh của quận/huyện
   const builtInDistrict = province?.districts?.find(
     (d) =>
       d.code === district?.code ||
@@ -443,7 +607,7 @@ export async function fetchWardsForDistrict(
     return builtInDistrict.wards;
   }
 
-  // 3. Nếu có Goong API Key, truy vấn Goong Place Autocomplete theo Quận/Huyện + Tỉnh
+  // Tầng 3: Nếu có Goong API Key, truy vấn Goong Place Autocomplete theo "Quận/Huyện, Tỉnh" để lấy danh sách xã/phường
   const apiKey = getGoongApiKey();
   if (apiKey) {
     try {
@@ -455,6 +619,7 @@ export async function fetchWardsForDistrict(
         const data = (await res.json()) as {
           predictions?: Array<{ compound?: { commune?: string; district?: string } }>;
         };
+        // Gom các tên Phường/Xã (`compound.commune`) không trùng lặp
         const wards = new Set<string>();
         for (const p of data.predictions || []) {
           if (p.compound?.commune) wards.add(p.compound.commune);
@@ -466,11 +631,11 @@ export async function fetchWardsForDistrict(
         }
       }
     } catch {
-      // ignore
+      // Bỏ qua lỗi để dùng fallback cuối
     }
   }
 
-  // 4. Fallback mặc định
+  // Tầng 4: Fallback mặc định khi mọi nguồn trên đều không khả dụng
   const fallback: WardOption[] = [
     { code: `${cacheKey}-p1`, name: 'Phường 1' },
     { code: `${cacheKey}-p2`, name: 'Phường 2' },
@@ -484,8 +649,24 @@ export async function fetchWardsForDistrict(
 }
 
 /**
- * Tìm kiếm gợi ý địa chỉ chi tiết qua Goong Map Place Autocomplete API,
- * kết hợp lọc theo Tỉnh/Thành phố, Quận/Huyện, Phường/Xã đã chọn.
+ * Tìm kiếm gợi ý địa chỉ chi tiết (Autocomplete) khi người dùng nhập từ khóa địa chỉ.
+ *
+ * Luồng xử lý 3 tầng:
+ * 1. **Goong Place Autocomplete API** (`https://rsapi.goong.io/Place/AutoComplete`):
+ *    - Nếu có Goong API Key, tự động ghép thêm ngữ cảnh hành chính (Phường/Quận/Tỉnh) vào `input`
+ *      và truyền `location` + `radius=50` (km) quanh tâm tỉnh để ưu tiên kết quả gần nhất.
+ *    - Lọc ưu tiên các gợi ý thuộc đúng Tỉnh/Thành phố đang chọn.
+ *    - Lưu ý: Kết quả từ Goong Autocomplete chỉ trả về `placeId` (chưa có `lat/lng`);
+ *      khi người dùng chọn 1 gợi ý, FE sẽ gọi tiếp `getGoongPlaceDetail()` để lấy tọa độ.
+ * 2. **Fallback OpenStreetMap Nominatim** (`countrycodes=vn`):
+ *    - Dùng khi chưa cấu hình Goong API Key hoặc Goong không trả kết quả; có sẵn luôn `lat/lng`.
+ * 3. **Fallback cục bộ (`local`)**:
+ *    - Tạo 1 gợi ý tổng hợp từ từ khóa người dùng + ngữ cảnh hành chính + tọa độ gần tâm tỉnh.
+ *
+ * @param input - Chuỗi từ khóa người dùng đang gõ (cần tối thiểu 2 ký tự).
+ * @param context - Ngữ cảnh hành chính đang chọn trên form (`province`, `district`, `ward`).
+ * @param signal - `AbortSignal` tùy chọn để hủy request cũ khi người dùng tiếp tục gõ (kết hợp với debounce ở UI).
+ * @returns Danh sách gợi ý địa chỉ chuẩn hóa `GoongPlaceSuggestion[]`.
  */
 export async function searchGoongAddresses(
   input: string,
@@ -493,8 +674,10 @@ export async function searchGoongAddresses(
   signal?: AbortSignal
 ): Promise<GoongPlaceSuggestion[]> {
   const trimmed = input.trim();
+  // Tránh gọi API lãng phí khi người dùng mới gõ 0 hoặc 1 ký tự
   if (trimmed.length < 2) return [];
 
+  // Ghép ngữ cảnh Phường/Xã, Quận/Huyện, Tỉnh/Thành phố vào truy vấn nếu người dùng chưa tự gõ tên tỉnh
   const locationContext = [context.ward, context.district, context.province].filter(Boolean).join(', ');
   const fullQuery = locationContext && !normalizeVietnamese(trimmed).includes(normalizeVietnamese(context.province || ''))
     ? `${trimmed}, ${locationContext}`
@@ -503,9 +686,10 @@ export async function searchGoongAddresses(
   const apiKey = getGoongApiKey();
   const provinceCenter = findProvinceOption(context.province);
 
-  // 1. Gọi Goong Map Place Autocomplete API nếu có API Key
+  // Tầng 1: Gọi Goong Map Place Autocomplete API nếu đã cấu hình API Key
   if (apiKey) {
     try {
+      // Nếu đã biết Tỉnh/Thành phố, thêm tham số ưu tiên vùng tìm kiếm (bán kính 50km quanh tâm tỉnh)
       const locationBias = provinceCenter
         ? `&location=${provinceCenter.lat},${provinceCenter.lng}&radius=50`
         : '';
@@ -522,6 +706,7 @@ export async function searchGoongAddresses(
           }>;
         };
         if (Array.isArray(json.predictions) && json.predictions.length > 0) {
+          // Ánh xạ cấu trúc predictions của Goong sang model GoongPlaceSuggestion thống nhất
           const mapped: GoongPlaceSuggestion[] = json.predictions.map((p) => ({
             placeId: p.place_id,
             description: p.description,
@@ -535,7 +720,7 @@ export async function searchGoongAddresses(
             source: 'goong',
           }));
 
-          // Nếu người dùng đã chọn Tỉnh/Thành phố thì ưu tiên/filter các kết quả thuộc tỉnh đó
+          // Nếu người dùng đã chọn Tỉnh/Thành phố thì ưu tiên lọc các kết quả thuộc tỉnh đó
           if (context.province) {
             const targetProv = normalizeVietnamese(context.province);
             const filtered = mapped.filter(
@@ -551,11 +736,12 @@ export async function searchGoongAddresses(
         }
       }
     } catch (err) {
+      // Nếu request bị hủy chủ động do AbortController (người dùng gõ phím mới) -> dừng ngay, không fallback
       if ((err as Error)?.name === 'AbortError') return [];
     }
   }
 
-  // 2. Fallback: Tìm kiếm qua OpenStreetMap Nominatim (hỗ trợ tọa độ thực tế tại Việt Nam)
+  // Tầng 2 (Fallback): Tìm kiếm qua OpenStreetMap Nominatim giới hạn trong Việt Nam (`countrycodes=vn`)
   try {
     const osmUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=vn&addressdetails=1&limit=6&q=${encodeURIComponent(fullQuery)}`;
     const res = await fetch(osmUrl, {
@@ -584,6 +770,7 @@ export async function searchGoongAddresses(
       if (Array.isArray(items) && items.length > 0) {
         return items.map((item) => {
           const addr = item.address || {};
+          // Ánh xạ các trường địa chỉ đa dạng của OSM sang 3 cấp hành chính Việt Nam
           const province = addr.state || addr.city || context.province;
           const district = addr.city_district || addr.county || addr.town || context.district;
           const ward = addr.suburb || addr.quarter || addr.village || context.ward;
@@ -608,7 +795,7 @@ export async function searchGoongAddresses(
     if ((err as Error)?.name === 'AbortError') return [];
   }
 
-  // 3. Fallback gợi ý thông minh theo Phường/Xã, Quận/Huyện, Tỉnh/Thành phố đã chọn
+  // Tầng 3 (Fallback cục bộ): Trả về 1 gợi ý tổng hợp quanh tâm tỉnh (mặc định TP. Cần Thơ) để người dùng vẫn chọn được
   const baseLat = provinceCenter?.lat ?? 10.045162;
   const baseLng = provinceCenter?.lng ?? 105.746854;
   const suffix = [context.ward, context.district, context.province].filter(Boolean).join(', ');
@@ -629,9 +816,19 @@ export async function searchGoongAddresses(
 }
 
 /**
- * Lấy tọa độ chi tiết từ Goong Place Detail API hoặc Suggestion
+ * Lấy tọa độ `(lat, lng)` và thông tin địa chỉ chi tiết từ một mục gợi ý (`GoongPlaceSuggestion`).
+ *
+ * Luồng xử lý:
+ * 1. Nếu `suggestion` đã có sẵn `lat` và `lng` (từ nguồn `osm` hoặc `local`) -> trả về ngay, không cần gọi mạng.
+ * 2. Nếu `suggestion.source === 'goong'` và có Goong API Key -> gọi **Goong Place Detail API**
+ *    (`https://rsapi.goong.io/Place/Detail?place_id=...`) để lấy `geometry.location` và `compound`.
+ * 3. Nếu Place Detail thất bại -> fallback sang `geocodeAddress()` bằng chuỗi `description`.
+ *
+ * @param suggestion - Mục gợi ý người dùng vừa click chọn trong danh sách Autocomplete.
+ * @returns Kết quả `GoongGeocodeResult` chứa tọa độ chuẩn xác, hoặc `null` nếu không phân giải được.
  */
 export async function getGoongPlaceDetail(suggestion: GoongPlaceSuggestion): Promise<GoongGeocodeResult | null> {
+  // Trường hợp gợi ý đã mang sẵn tọa độ (OSM/local) -> tái sử dụng trực tiếp
   if (suggestion.lat != null && suggestion.lng != null) {
     return {
       lat: suggestion.lat,
@@ -644,6 +841,7 @@ export async function getGoongPlaceDetail(suggestion: GoongPlaceSuggestion): Pro
     };
   }
 
+  // Trường hợp gợi ý đến từ Goong Autocomplete -> gọi Place Detail API bằng place_id để lấy tọa độ thực tế
   const apiKey = getGoongApiKey();
   if (apiKey && suggestion.source === 'goong') {
     try {
@@ -672,10 +870,11 @@ export async function getGoongPlaceDetail(suggestion: GoongPlaceSuggestion): Pro
         }
       }
     } catch {
-      // Fallback below
+      // Nếu Place Detail lỗi -> chuyển sang fallback geocodeAddress bên dưới
     }
   }
 
+  // Fallback cuối: phân giải tọa độ trực tiếp từ chuỗi mô tả địa chỉ
   return geocodeAddress(suggestion.description, {
     province: suggestion.province,
     district: suggestion.district,
@@ -684,17 +883,28 @@ export async function getGoongPlaceDetail(suggestion: GoongPlaceSuggestion): Pro
 }
 
 /**
- * Geocode địa chỉ thành tọa độ (lat, lng) qua Goong Geocode API
+ * Forward Geocode: Chuyển đổi địa chỉ văn bản + ngữ cảnh hành chính thành tọa độ `(lat, lng)`.
+ *
+ * Chiến lược 3 tầng fallback:
+ * 1. **Goong Geocode API** (`https://rsapi.goong.io/Geocode?address=...`) khi có Goong API Key.
+ * 2. **OpenStreetMap Nominatim Search** (`countrycodes=vn&limit=1`) khi Goong không khả dụng.
+ * 3. **Tọa độ tâm Tỉnh/Thành phố** từ danh sách tĩnh `VIETNAM_PROVINCES` để bản đồ luôn di chuyển tới đúng vùng.
+ *
+ * @param addressText - Địa chỉ cụ thể (số nhà, đường, ấp/thôn...).
+ * @param context - Ngữ cảnh hành chính bổ sung (`province`, `district`, `ward`).
+ * @returns Kết quả `GoongGeocodeResult`, hoặc `null` nếu đầu vào rỗng và không thể định vị.
  */
 export async function geocodeAddress(
   addressText: string,
   context?: { province?: string; district?: string; ward?: string }
 ): Promise<GoongGeocodeResult | null> {
+  // Ghép đầy đủ từ cấp nhỏ nhất đến lớn nhất để tăng độ chính xác khi geocode
   const fullQuery = [addressText, context?.ward, context?.district, context?.province]
     .filter(Boolean)
     .join(', ');
   if (!fullQuery.trim()) return null;
 
+  // Tầng 1: Gọi Goong Forward Geocode API
   const apiKey = getGoongApiKey();
   if (apiKey) {
     try {
@@ -724,11 +934,11 @@ export async function geocodeAddress(
         }
       }
     } catch {
-      // Fallback below
+      // Nếu Goong API lỗi -> chuyển sang tầng fallback Nominatim bên dưới
     }
   }
 
-  // Fallback Nominatim
+  // Tầng 2 (Fallback): Gọi OpenStreetMap Nominatim Search giới hạn trong Việt Nam
   try {
     const osmUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=vn&limit=1&q=${encodeURIComponent(fullQuery)}`;
     const res = await fetch(osmUrl, { headers: { 'Accept-Language': 'vi' } });
@@ -747,9 +957,10 @@ export async function geocodeAddress(
       }
     }
   } catch {
-    // ignore
+    // Bỏ qua lỗi mạng để rơi xuống tầng fallback tâm tỉnh
   }
 
+  // Tầng 3 (Fallback nội bộ): Định vị về tọa độ tâm của Tỉnh/Thành phố tương ứng
   const prov = findProvinceOption(context?.province || addressText);
   if (prov) {
     return {
@@ -766,9 +977,20 @@ export async function geocodeAddress(
 }
 
 /**
- * Reverse Geocode tọa độ (lat, lng) trên bản đồ sang Địa chỉ + Tỉnh/Quận/Phường qua Goong Map API
+ * Reverse Geocode: Chuyển đổi tọa độ `(lat, lng)` (khi người dùng click bản đồ hoặc kéo thả marker)
+ * thành địa chỉ văn bản đầy đủ và 3 cấp hành chính (Tỉnh/Thành phố, Quận/Huyện, Phường/Xã).
+ *
+ * Chiến lược 2 tầng:
+ * 1. **Goong Reverse Geocode API** (`https://rsapi.goong.io/Geocode?latlng=lat,lng`): trả về `formatted_address`
+ *    và cấu trúc `compound` (province/district/commune) rất chuẩn cho địa giới Việt Nam.
+ * 2. **Fallback OpenStreetMap Nominatim Reverse** (`https://nominatim.openstreetmap.org/reverse`).
+ *
+ * @param lat - Vĩ độ điểm cần tra cứu địa chỉ.
+ * @param lng - Kinh độ điểm cần tra cứu địa chỉ.
+ * @returns Kết quả `GoongGeocodeResult` để tự động đồng bộ lên các ô nhập địa chỉ của form, hoặc `null` nếu thất bại.
  */
 export async function reverseGeocodeGoong(lat: number, lng: number): Promise<GoongGeocodeResult | null> {
+  // Tầng 1: Gọi Goong Reverse Geocode API nếu có API Key
   const apiKey = getGoongApiKey();
   if (apiKey) {
     try {
@@ -796,10 +1018,11 @@ export async function reverseGeocodeGoong(lat: number, lng: number): Promise<Goo
         }
       }
     } catch {
-      // Fallback below
+      // Nếu Goong lỗi -> chuyển sang tầng fallback Nominatim Reverse
     }
   }
 
+  // Tầng 2 (Fallback): Gọi OpenStreetMap Nominatim Reverse Geocode
   try {
     const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`;
     const res = await fetch(osmUrl, { headers: { 'Accept-Language': 'vi' } });
@@ -832,14 +1055,21 @@ export async function reverseGeocodeGoong(lat: number, lng: number): Promise<Goo
       };
     }
   } catch {
-    // ignore
+    // Bỏ qua lỗi mạng nếu cả 2 dịch vụ đều không phản hồi
   }
 
   return null;
 }
 
 /**
- * Parse chuỗi JSON ranh giới đa giác của trang trại
+ * Giải mã (parse) chuỗi JSON tọa độ đa giác ranh giới trang trại lưu từ Backend/DB sang mảng `LatLngPoint[]`.
+ * Hỗ trợ linh hoạt cả 2 định dạng phổ biến:
+ * - Mảng cặp số `[lat, lng]`
+ * - Mảng object `{ lat, lng }`
+ * Đồng thời tự động loại bỏ các phần tử hỏng hoặc tọa độ không phải số hữu hạn (`NaN`, `Infinity`).
+ *
+ * @param raw - Chuỗi JSON ranh giới từ API/DB.
+ * @returns Mảng điểm tọa độ hợp lệ (trả về mảng rỗng `[]` nếu dữ liệu rỗng hoặc JSON lỗi).
  */
 export function parseBoundaryCoordinates(raw?: string | null): LatLngPoint[] {
   if (!raw || !raw.trim()) return [];
@@ -862,6 +1092,13 @@ export function parseBoundaryCoordinates(raw?: string | null): LatLngPoint[] {
   }
 }
 
+/**
+ * Chuẩn hóa và tuần tự hóa (serialize) mảng đỉnh đa giác `LatLngPoint[]` thành chuỗi JSON để gửi lưu lên Backend.
+ * Mỗi tọa độ được làm tròn tới 6 chữ số thập phân (sai số ~11cm, đủ chính xác cho ranh giới nông trại và gọn dung lượng lưu trữ).
+ *
+ * @param points - Danh sách đỉnh đa giác ranh giới.
+ * @returns Chuỗi JSON hoặc chuỗi rỗng `''` nếu chưa có điểm nào.
+ */
 export function stringifyBoundaryCoordinates(points: LatLngPoint[]): string {
   if (!points || points.length === 0) return '';
   return JSON.stringify(
@@ -873,28 +1110,46 @@ export function stringifyBoundaryCoordinates(points: LatLngPoint[]): string {
 }
 
 /**
- * Tính diện tích đa giác trang trại (m²) từ danh sách tọa độ (lat, lng)
+ * Tính diện tích đa giác ranh giới trang trại (đơn vị: m²) từ danh sách tọa độ `(lat, lng)`.
+ *
+ * Thuật toán:
+ * 1. Cần tối thiểu 3 đỉnh mới tạo thành đa giác khép kín (ít hơn 3 điểm trả về 0).
+ * 2. Chiếu các đỉnh `(lat, lng)` quanh đỉnh gốc `points[0]` sang hệ tọa độ phẳng cục bộ `(x, y)` tính bằng mét
+ *    (Equirectangular approximation với bán kính Trái Đất `R = 6,378,137m`, nhân hệ số `cos(lat0)` cho trục Đông-Tây).
+ * 3. Áp dụng công thức dây giày (Shoelace formula): `Area = |Σ(x_i * y_{i+1} - x_{i+1} * y_i)| / 2`.
+ *
+ * @param points - Mảng đỉnh đa giác theo thứ tự vòng quanh chu vi.
+ * @returns Diện tích làm tròn theo đơn vị mét vuông (`m²`).
  */
 export function calculatePolygonAreaM2(points: LatLngPoint[]): number {
   if (points.length < 3) return 0;
-  const R = 6378137; // Bán kính Trái Đất (m)
+  const R = 6378137; // Bán kính xích đạo Trái Đất theo chuẩn WGS84 (đơn vị: mét)
   let area = 0;
+  // Vĩ độ tham chiếu (radian) dùng để hiệu chỉnh độ co kinh tuyến theo vĩ độ
   const lat0 = (points[0].lat * Math.PI) / 180;
 
   for (let i = 0; i < points.length; i++) {
     const p1 = points[i];
     const p2 = points[(i + 1) % points.length];
+    // Quy đổi độ lệch kinh/vĩ độ sang tọa độ phẳng (x, y) đơn vị mét
     const x1 = ((p1.lng - points[0].lng) * Math.PI / 180) * R * Math.cos(lat0);
     const y1 = ((p1.lat - points[0].lat) * Math.PI / 180) * R;
     const x2 = ((p2.lng - points[0].lng) * Math.PI / 180) * R * Math.cos(lat0);
     const y2 = ((p2.lat - points[0].lat) * Math.PI / 180) * R;
+    // Cộng dồn tích chéo theo công thức Shoelace
     area += x1 * y2 - x2 * y1;
   }
   return Math.round(Math.abs(area) / 2);
 }
 
 /**
- * Tạo nhanh khung đa giác ranh giới trang trại quanh tâm (mặc định ~1.5 ha)
+ * Tạo nhanh một khung đa giác tứ giác mẫu (4 đỉnh) bao quanh tọa độ tâm trang trại.
+ * Giúp nông dân/người dùng có sẵn khung vùng diện tích ~1.5 ha (với `sizeDeg = 0.00065`) để kéo chỉnh các đỉnh
+ * thay vì phải chấm thủ công từ đầu, hoặc dùng minh họa ở chế độ chỉ xem khi chưa vẽ ranh giới.
+ *
+ * @param center - Tọa độ tâm trang trại.
+ * @param sizeDeg - Độ lệch góc (đơn vị: độ kinh/vĩ) từ tâm ra các cạnh, mặc định `0.00065` (~70m mỗi bán trục).
+ * @returns Mảng 4 điểm `LatLngPoint` tạo thành tứ giác hơi bất đối xứng tự nhiên quanh tâm.
  */
 export function generateSampleFarmPolygon(center: LatLngPoint, sizeDeg = 0.00065): LatLngPoint[] {
   return [
