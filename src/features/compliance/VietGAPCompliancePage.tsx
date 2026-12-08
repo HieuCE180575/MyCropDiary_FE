@@ -44,6 +44,7 @@ import { farmRole } from '../auth/accessPolicy';
 import { HazardousWasteManager } from './HazardousWasteManager';
 import { EquipmentMaintenanceManager } from './EquipmentMaintenanceManager';
 import { CustomerComplaintManager } from './CustomerComplaintManager';
+import { InternalAssessmentCriteriaManager } from './InternalAssessmentCriteriaManager';
 
 interface VietGAPComplianceProps {
   initialTab?: 'checklists' | 'assessments' | 'environment' | 'training' | 'waste' | 'equipment' | 'complaints';
@@ -802,6 +803,10 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
               </div>
             )}
           </div>
+
+          {selectedFarm?.id && (
+            <InternalAssessmentCriteriaManager farmId={selectedFarm.id} isOwner={isOwner} />
+          )}
         </div>
       )}
 

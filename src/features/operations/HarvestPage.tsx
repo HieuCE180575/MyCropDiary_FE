@@ -468,7 +468,10 @@ function HarvestContent() {
           <Button
             type="button"
             variant="primary"
-            disabled={cropSeasonId === null || loading || detailLoading || saving}
+            disabled={cropSeasonId === null || currentSeason?.seasonStatus?.toLowerCase() !== 'active' || loading || detailLoading || saving}
+            title={cropSeasonId !== null && currentSeason?.seasonStatus?.toLowerCase() !== 'active'
+              ? (lang === 'en' ? 'Only active seasons can record harvests' : 'Chỉ mùa vụ đang hoạt động (active) mới được ghi nhận thu hoạch')
+              : undefined}
             onClick={() => {
               resetForm();
               setIsModalOpen(true);
@@ -576,11 +579,25 @@ function HarvestContent() {
               }}
             >
               <option value="">{(lang === 'en' ? "-- Select a farm season --" : "-- Chọn mùa vụ của trang trại --")}</option>
-              {availableSeasons.map((s) => (
-                <option key={s.cropSeasonId} value={String(s.cropSeasonId)}>
-                  {s.seasonName} {s.cropCategoryName ? `(${s.cropCategoryName})` : ''}
-                </option>
-              ))}
+              {availableSeasons.map((s) => {
+                const st = (s.seasonStatus || '').toLowerCase();
+                const statusLabel = st === 'active'
+                  ? (lang === 'en' ? 'Active' : 'Đang canh tác')
+                  : st === 'planned'
+                  ? (lang === 'en' ? 'Planned' : 'Dự kiến')
+                  : st === 'completed'
+                  ? (lang === 'en' ? 'Completed' : 'Đã hoàn thành')
+                  : st === 'cancelled'
+                  ? (lang === 'en' ? 'Cancelled' : 'Đã hủy')
+                  : st === 'archived'
+                  ? (lang === 'en' ? 'Archived' : 'Đã lưu trữ')
+                  : s.seasonStatus;
+                return (
+                  <option key={s.cropSeasonId} value={String(s.cropSeasonId)}>
+                    {s.seasonName} {s.cropCategoryName ? `(${s.cropCategoryName})` : ''} — {statusLabel}
+                  </option>
+                );
+              })}
             </select>
           </div>
         )}
@@ -724,7 +741,10 @@ function HarvestContent() {
             <Button
               type="button"
               variant="primary"
-              disabled={loading || detailLoading || saving}
+              disabled={currentSeason?.seasonStatus?.toLowerCase() !== 'active' || loading || detailLoading || saving}
+              title={currentSeason?.seasonStatus?.toLowerCase() !== 'active'
+                ? (lang === 'en' ? 'Only active seasons can record harvests' : 'Chỉ mùa vụ đang hoạt động (active) mới được ghi nhận thu hoạch')
+                : undefined}
               onClick={() => {
                 resetForm();
                 setIsModalOpen(true);

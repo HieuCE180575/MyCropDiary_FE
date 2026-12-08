@@ -917,11 +917,13 @@ export function TasksPage() {
                 onChange={(e) => setFormSeasonId(e.target.value ? Number(e.target.value) : '')}
               >
                 <option value="">{(lang === 'en' ? "No specific season" : "Không liên kết vụ cụ thể")}</option>
-                {seasons.map((s) => (
-                  <option key={s.cropSeasonId} value={s.cropSeasonId}>
-                    {s.seasonName}
-                  </option>
-                ))}
+                {seasons
+                  .filter((s) => ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase()) || s.cropSeasonId === formSeasonId)
+                  .map((s) => (
+                    <option key={s.cropSeasonId} value={s.cropSeasonId}>
+                      {s.seasonName}
+                    </option>
+                  ))}
               </select>
             </div>
 

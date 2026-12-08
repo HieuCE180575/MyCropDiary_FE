@@ -2,16 +2,24 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../../shared/i18n/LanguageContext';
 import { useFarmWorkspace } from '../farm-management/FarmWorkspace';
+import { farmRole } from '../auth/accessPolicy';
 import { Button } from '../../shared/components/Button';
-import { fetchVietGapCriteriaApi, conductInternalAssessmentApi, type VietGapCriterionResp } from './vietgapComplianceService';
+import {
+  fetchVietGapCriteriaApi,
+  conductInternalAssessmentApi,
+  importTcvnCriteriaApi,
+  type VietGapCriterionResp,
+} from './vietgapComplianceService';
 
 export function InternalAssessmentCreatePage() {
  const { lang } = useLanguage();
  const { selectedFarm } = useFarmWorkspace();
+ const isOwner = farmRole(selectedFarm) === 'OWNER';
  const navigate = useNavigate();
  const [assessmentError, setAssessmentError] = useState<string | null>(null);
   const [farmCriteria, setFarmCriteria] = useState<VietGapCriterionResp[]>([]);
   const [loadingCriteria, setLoadingCriteria] = useState(false);
+  const [importingSamples, setImportingSamples] = useState(false);
   const [conductForm, setConductForm] = useState({
     title: '',
     notes: '',
@@ -30,9 +38,17 @@ export function InternalAssessmentCreatePage() {
       crit.forEach((c) => {
         initialScores[c.criterionId] = { score: c.maxScore || 100, notes: '' };
       });
+      const quarter = Math.floor((new Date().getMonth() + 3) / 3);
+      const year = new Date().getFullYear();
       setConductForm({
-        title: `Đánh giá nội bộ VietGAP - Quý ${Math.floor((new Date().getMonth() + 3) / 3)}/${new Date().getFullYear()}`,
-        notes: 'Toàn bộ khu vực canh tác và nhà đóng gói tuân thủ các chỉ tiêu an toàn thực phẩm.',
+        title:
+          lang === 'en'
+            ? `Internal VietGAP Assessment - Q${quarter}/${year}`
+            : `Đánh giá nội bộ VietGAP - Quý ${quarter}/${year}`,
+        notes:
+          lang === 'en'
+            ? 'All cultivation blocks and packing areas comply with food safety standards.'
+            : 'Toàn bộ khu vực canh tác và nhà đóng gói tuân thủ các chỉ tiêu an toàn thực phẩm.',
         imageUrl: '',
         itemScores: initialScores,
       });
@@ -41,6 +57,26 @@ export function InternalAssessmentCreatePage() {
       setAssessmentError(err instanceof Error ? err.message : 'Unable to load criteria.');
     } finally {
       setLoadingCriteria(false);
+    }
+  };
+
+  const handleQuickImportSamples = async () => {
+    if (!selectedFarm?.id || importingSamples) return;
+    setAssessmentError(null);
+    setImportingSamples(true);
+    try {
+      await importTcvnCriteriaApi(selectedFarm.id);
+      await handleOpenConductModal();
+    } catch (err) {
+      setAssessmentError(
+        err instanceof Error
+          ? err.message
+          : lang === 'en'
+            ? 'Unable to import TCVN sample criteria.'
+            : 'Không thể nhập nhanh bộ 10 tiêu chí mẫu TCVN.'
+      );
+    } finally {
+      setImportingSamples(false);
     }
   };
 
@@ -109,11 +145,46 @@ export function InternalAssessmentCreatePage() {
                       />
                     </div>
 
-                    <h4 style={{ margin: '10px 0 4px', fontSize: '14px', color: '#0f172a' }}>{(lang === 'en' ? "Score VietGAP criteria" : "Chấm điểm các tiêu chí VietGAP")}</h4>
+                    <h4 style={{ margin: '10px 0 4px', fontSize: '14px', color: '#0f172a' }}>{(lang === 'en' ? "Score internal assessment criteria" : "Chấm điểm các tiêu chí đánh giá nội bộ")}</h4>
                     {loadingCriteria ? (
-                      <p style={{ color: '#64748b', fontSize: '13px' }}>{(lang === 'en' ? "⏳ Loading VietGAP criteria..." : "⏳ Đang nạp danh mục tiêu chí VietGAP...")}</p>
+                      <p style={{ color: '#64748b', fontSize: '13px' }}>{(lang === 'en' ? "Loading active assessment criteria..." : "Đang nạp danh mục tiêu chí đang áp dụng...")}</p>
                     ) : farmCriteria.length === 0 ? (
-                      <p style={{ color: 'var(--color-muted)', fontSize: 13 }}>{lang === 'en' ? 'No criteria available for assessment.' : 'Chưa có tiêu chí để chấm điểm đánh giá.'}</p>
+                      <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <p style={{ margin: 0, color: '#475569', fontSize: '13.5px' }}>
+                          {isOwner
+                            ? lang === 'en'
+                              ? 'No active internal assessment criteria found for this farm. Import the 10 TCVN sample criteria now or add custom criteria to begin scoring.'
+                              : 'Trang trại chưa có tiêu chí đánh giá nội bộ nào đang áp dụng. Bạn có thể nhập nhanh 10 tiêu chí mẫu TCVN ngay tại đây hoặc sang trang quản lý để tự thêm tiêu chí.'
+                            : lang === 'en'
+                              ? 'No active criteria available for assessment. Please contact the farm owner to configure criteria.'
+                              : 'Chưa có tiêu chí nào đang áp dụng để chấm điểm. Vui lòng liên hệ chủ trang trại để cấu hình tiêu chí.'}
+                        </p>
+                        {isOwner && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              loading={importingSamples}
+                              onClick={() => void handleQuickImportSamples()}
+                            >
+                              {importingSamples
+                                ? lang === 'en'
+                                  ? 'Importing...'
+                                  : 'Đang nhập...'
+                                : lang === 'en'
+                                  ? 'Import 10 TCVN Sample Criteria'
+                                  : 'Nhập nhanh 10 tiêu chí mẫu TCVN'}
+                            </Button>
+                            <Link
+                              to="/assessments#internal-criteria"
+                              className="ui-button ui-button--secondary"
+                              style={{ textDecoration: 'none' }}
+                            >
+                              {lang === 'en' ? 'Manage Internal Criteria' : 'Thêm / Quản lý tiêu chí nội bộ'}
+                            </Link>
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       farmCriteria.map((c) => (
                         <div key={c.criterionId} className="structured-field-card">

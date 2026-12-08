@@ -798,9 +798,11 @@ export function BlockDetailPage() {
                   <span className="eyebrow">{(lang === 'en' ? "Crop seasons on " : "Danh sách mùa vụ canh tác trên ")} {block.blockName}</span>
                   <h2 style={{ margin: '4px 0 0' }}>{(lang === 'en' ? "Crop seasons" : "Mùa vụ canh tác")}</h2>
                 </div>
-                          <Button type="button" variant="primary"  onClick={openCreateSeasonModal}>
-              <Icon name="plus" /> {lang === 'en' ? 'Add Season' : 'Thêm mùa vụ'}
-            </Button>
+                {isOwner && (
+                  <Button type="button" variant="primary"  onClick={openCreateSeasonModal}>
+                    <Icon name="plus" /> {lang === 'en' ? 'Add Season' : 'Thêm mùa vụ'}
+                  </Button>
+                )}
               </div>
 
           <div className="zone-clean-filter-bar" style={{ padding: '0 0 16px', borderBottom: 'none', alignItems: 'center' }}>
@@ -873,9 +875,9 @@ export function BlockDetailPage() {
             {filteredSeasons.length === 0 ? (
             <EmptyState  className="panel" title={<>{(lang === 'en' ? "No seasons on " : "Chưa có mùa vụ nào trên ")} {block.blockName}</>} description={<>
                 {lang === 'en' ? `Click "Add Season" to initialize a new crop season for ${block.blockName}.` : `Nhấn "Thêm mùa vụ" để khởi tạo mùa vụ canh tác mới gắn trực tiếp với ${block.blockName}.`}
-              </>} icon={<>🌾</>} action={<><Button type="button" variant="primary" onClick={openCreateSeasonModal}>
+              </>} icon={<>🌾</>} action={isOwner ? <><Button type="button" variant="primary" onClick={openCreateSeasonModal}>
                 <Icon name="plus" /> {lang === 'en' ? 'Add Season' : 'Thêm mùa vụ'}
-              </Button></>} />
+              </Button></> : undefined} />
                       ) : (
               <div className="zone-table-wrap ui-table-scroll" style={{ marginBottom: 0 }} tabIndex={0}>
                 <table className="ui-data-table block-seasons-table">
@@ -930,16 +932,18 @@ export function BlockDetailPage() {
                               <Icon name="eye" size={16} />
                               <span className="sr-only">{(lang === 'en' ? "View details" : "Xem chi tiết")}</span>
                             </Link>
-                            <button
-                              type="button"
-                              className="table-icon-btn edit"
-                              title={(lang === 'en' ? "Edit season" : "Chỉnh sửa mùa vụ")}
-                              aria-label={(lang === 'en' ? `Edit ${s.seasonName}` : `Chỉnh sửa ${s.seasonName}`)}
-                              onClick={() => openEditSeasonModal(s)}
-                            >
-                              <Icon name="edit" size={16} />
-                              <span className="sr-only">{(lang === 'en' ? "Edit" : "Chỉnh sửa")}</span>
-                            </button>
+                            {isOwner && s.seasonStatus?.toLowerCase() === 'planned' && (
+                              <button
+                                type="button"
+                                className="table-icon-btn edit"
+                                title={(lang === 'en' ? "Edit season" : "Chỉnh sửa mùa vụ")}
+                                aria-label={(lang === 'en' ? `Edit ${s.seasonName}` : `Chỉnh sửa ${s.seasonName}`)}
+                                onClick={() => openEditSeasonModal(s)}
+                              >
+                                <Icon name="edit" size={16} />
+                                <span className="sr-only">{(lang === 'en' ? "Edit" : "Chỉnh sửa")}</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

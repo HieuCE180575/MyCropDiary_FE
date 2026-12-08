@@ -139,13 +139,31 @@ export interface ConductInternalAssessmentPayload {
 export interface VietGapCriterionResp {
   criterionId: number;
   farmId?: number | null;
-  criterionCode: string;
+  criterionCode?: string | null;
   criterionName: string;
-  category: string;
+  category?: string | null;
   description?: string | null;
   evaluationMethod?: string | null;
+  standardReference?: string | null;
   maxScore: number;
   isActive: boolean;
+}
+
+export interface CreateVietGapCriterionPayload {
+  criterionName: string;
+  description?: string | null;
+  maxScore?: number;
+  evaluationMethod?: string | null;
+  standardReference?: string | null;
+  isActive?: boolean;
+}
+
+export interface UpdateVietGapCriterionPayload {
+  criterionName?: string;
+  description?: string | null;
+  maxScore?: number;
+  evaluationMethod?: string | null;
+  isActive?: boolean;
 }
 
 // API Functions
@@ -220,6 +238,41 @@ export async function fetchVietGapCriteriaApi(
   const qs = query.toString();
   const res = await apiRequest<ApiResponse<VietGapCriterionResp[]>>(`/farms/${farmId}/vietgap-criteria${qs ? `?${qs}` : ''}`);
   return res.data || [];
+}
+
+export async function createVietGapCriterionApi(
+  farmId: number,
+  payload: CreateVietGapCriterionPayload
+): Promise<VietGapCriterionResp> {
+  const res = await apiRequest<ApiResponse<VietGapCriterionResp>>(`/farms/${farmId}/vietgap-criteria`, {
+    method: 'POST',
+    data: payload,
+  });
+  return res.data;
+}
+
+export async function importTcvnCriteriaApi(farmId: number): Promise<VietGapCriterionResp[]> {
+  const res = await apiRequest<ApiResponse<VietGapCriterionResp[]>>(`/farms/${farmId}/vietgap-criteria/import-tcvn`, {
+    method: 'POST',
+  });
+  return res.data || [];
+}
+
+export async function updateVietGapCriterionApi(
+  criterionId: number,
+  payload: UpdateVietGapCriterionPayload
+): Promise<VietGapCriterionResp> {
+  const res = await apiRequest<ApiResponse<VietGapCriterionResp>>(`/vietgap-criteria/${criterionId}`, {
+    method: 'PUT',
+    data: payload,
+  });
+  return res.data;
+}
+
+export async function deleteVietGapCriterionApi(criterionId: number): Promise<void> {
+  await apiRequest<ApiResponse<void>>(`/vietgap-criteria/${criterionId}`, {
+    method: 'DELETE',
+  });
 }
 
 // ─── VietGAP 33-Criteria Audit APIs ─────────────────────────────────────────

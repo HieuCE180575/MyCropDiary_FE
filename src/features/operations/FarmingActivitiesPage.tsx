@@ -1027,20 +1027,22 @@ export function FarmingActivitiesPage() {
                   }
                 }}
               >
-                {seasons.length === 0 ? (
-                  <option value="">{lang === 'en' ? 'No crop seasons yet' : 'Chưa có mùa vụ canh tác'}</option>
+                {seasons.filter((s) => ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase()) || s.cropSeasonId === formSeasonId).length === 0 ? (
+                  <option value="">{lang === 'en' ? 'No open crop seasons yet' : 'Chưa có mùa vụ đang mở'}</option>
                 ) : (
-                  seasons.map((s) => (
-                    <option key={s.cropSeasonId} value={s.cropSeasonId}>
-                      {s.seasonName} (
-                      {s.seasonStatus === 'active'
-                        ? (lang === 'en' ? 'Active' : 'Đang canh tác')
-                        : s.seasonStatus === 'planned'
-                        ? (lang === 'en' ? 'Planned' : 'Chuẩn bị vụ')
-                        : (lang === 'en' && s.seasonStatus === 'completed' ? 'Completed' : s.seasonStatus)}
-                      )
-                    </option>
-                  ))
+                  seasons
+                    .filter((s) => ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase()) || s.cropSeasonId === formSeasonId)
+                    .map((s) => (
+                      <option key={s.cropSeasonId} value={s.cropSeasonId}>
+                        {s.seasonName} (
+                        {s.seasonStatus === 'active'
+                          ? (lang === 'en' ? 'Active' : 'Đang canh tác')
+                          : s.seasonStatus === 'planned'
+                          ? (lang === 'en' ? 'Planned' : 'Chuẩn bị vụ')
+                          : (lang === 'en' && s.seasonStatus === 'completed' ? 'Completed' : s.seasonStatus)}
+                        )
+                      </option>
+                    ))
                 )}
               </select>
             </div>

@@ -178,11 +178,14 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
 
   // Record Expense
   const handleOpenRecord = () => {
+    const firstOpenSeason = seasons.find((s) =>
+      ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase())
+    );
     setRecordForm({
       expenseCategory: 'Materials & Fertilizers',
       amount: 0,
       expenseDate: getLocalDateInput(),
-      cropSeasonId: seasons[0]?.cropSeasonId || undefined,
+      cropSeasonId: firstOpenSeason?.cropSeasonId || undefined,
       description: '',
       receiptImageUrl: '',
     });
@@ -692,7 +695,9 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
               style={{ width: '100%', padding: '9px 12px', outline: 'none' }}
             >
               <option value="">{lang === 'en' ? 'General farm expense (no season)' : 'Chi phí chung (không gán mùa vụ)'}</option>
-              {seasons.map((s) => (
+              {seasons
+                .filter((s) => ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase()))
+                .map((s) => (
                   <option key={s.cropSeasonId} value={s.cropSeasonId}>{s.seasonName}</option>
                 ))}
             </select>
@@ -815,9 +820,11 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
                 style={{ width: '100%', padding: '9px 12px', outline: 'none' }}
               >
                 <option value="">{lang === 'en' ? 'General farm expense' : 'Chi phí chung toàn trang trại'}</option>
-                {seasons.map((s) => (
-                  <option key={s.cropSeasonId} value={s.cropSeasonId}>{s.seasonName}</option>
-                ))}
+                {seasons
+                  .filter((s) => ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase()) || s.cropSeasonId === updateForm.cropSeasonId)
+                  .map((s) => (
+                    <option key={s.cropSeasonId} value={s.cropSeasonId}>{s.seasonName}</option>
+                  ))}
               </select>
             </div>
 

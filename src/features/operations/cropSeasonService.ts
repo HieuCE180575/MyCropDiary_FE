@@ -6,6 +6,7 @@ export interface CropCategoryResp {
   categoryName: string;
   description?: string | null;
   imageUrl?: string | null;
+  status?: string | null;
 }
 
 export interface CropSeasonResp {
@@ -119,10 +120,18 @@ let cachedCategories: CropCategoryResp[] | null = null;
 export async function fetchCropCategories(): Promise<CropCategoryResp[]> {
   try {
     const list = await request<CropCategoryResp[]>('/crop-categories');
-    const existingNames = new Set((list || []).map(c => c.categoryName.trim().toLowerCase()));
-    const merged = [...(list || [])];
+    const activeList = (list || []).filter(c => !c.status || c.status.toUpperCase() === 'ACTIVE');
+    const inactiveNames = new Set(
+      (list || [])
+        .filter(c => c.status && c.status.toUpperCase() !== 'ACTIVE')
+        .map(c => c.categoryName.trim().toLowerCase())
+    );
+    const existingIds = new Set((list || []).map(c => c.id));
+    const existingNames = new Set(activeList.map(c => c.categoryName.trim().toLowerCase()));
+    const merged = [...activeList];
     for (const crop of SHORT_TERM_CROPS) {
-      if (!existingNames.has(crop.categoryName.trim().toLowerCase())) {
+      const normalized = crop.categoryName.trim().toLowerCase();
+      if (!existingIds.has(crop.id) && !existingNames.has(normalized) && !inactiveNames.has(normalized)) {
         merged.push(crop);
       }
     }

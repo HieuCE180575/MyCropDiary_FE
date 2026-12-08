@@ -1122,7 +1122,7 @@ export function CropSeasonsPage() {
                   <Icon name="edit" size={15} /> {lang === 'en' ? 'Edit & Allocate Blocks' : 'Chỉnh sửa & Chọn lô đất'}
                 </Button>
               )}
-              {selectedSeason.seasonStatus !== 'completed' && (
+              {isOwner && selectedSeason.seasonStatus?.toLowerCase() === 'active' && (
                 <Button
                   type="button"
                   variant="primary"
@@ -1320,14 +1320,16 @@ export function CropSeasonsPage() {
 
       {/* Main Page Heading */}
       <PageHeading   title={<>{translate("Crop Seasons")}</>}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={openCreateModal}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          >
-            <Icon name="plus" size={17} /> {lang === 'en' ? 'Add Season' : 'Thêm mùa vụ'}
-          </Button>
+          {isOwner && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={openCreateModal}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Icon name="plus" size={17} /> {lang === 'en' ? 'Add Season' : 'Thêm mùa vụ'}
+            </Button>
+          )}
         </div></PageHeading>
 
       {/* Clean Horizontal Filter Bar (Input Search + Category Dropdown + Status Dropdown) */}
