@@ -127,6 +127,7 @@ function WorkspaceLayout() {
   const navigation = moduleDefinitions.filter((module) => canAccessModule(module, user?.systemRole, selectedFarm));
   const displayName = user?.fullName?.trim() || user?.email || translate('Administrator');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [aiChatOpen, setAiChatOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const notificationWrapRef = useRef<HTMLDivElement>(null);
@@ -397,6 +398,25 @@ function WorkspaceLayout() {
               </span>
             </button>
 
+            {/* AI Quick Chat Toggle (Top Navigation Bar — thay thế nút nổi góc dưới) */}
+            {!isAdmin && (
+              <button
+                type="button"
+                className={`ai-topbar-btn ${aiChatOpen ? 'ai-topbar-btn--active' : ''}`}
+                onClick={() => setAiChatOpen((prev) => !prev)}
+                aria-pressed={aiChatOpen}
+                aria-label={lang === 'en' ? 'Toggle AI Assistant' : 'Bật/tắt Trợ lý AI'}
+                title={
+                  aiChatOpen
+                    ? (lang === 'en' ? 'Close AI Assistant' : 'Đóng Trợ lý AI')
+                    : (lang === 'en' ? 'Open AI Assistant' : 'Mở Trợ lý AI hỏi nhanh')
+                }
+              >
+                <Icon name="bot" size={16} />
+                <span>{lang === 'en' ? 'Ask AI' : 'Hỏi AI'}</span>
+              </button>
+            )}
+
             {/* Notifications */}
             <div className="notification-wrap" ref={notificationWrapRef}>
               <button
@@ -608,7 +628,7 @@ function WorkspaceLayout() {
           <Outlet />
         </main>
         {!isAdmin && <PublicFooter />}
-        <FloatingAIChatbox />
+        <FloatingAIChatbox open={aiChatOpen} onOpenChange={setAiChatOpen} hideTrigger />
       </div>
     </div>
   );

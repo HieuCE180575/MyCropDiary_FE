@@ -56,6 +56,36 @@
   text-transform: uppercase;
 }
 
+/* Topbar AI Quick Toggle Button */
+.ai-topbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.28);
+  transition: all 0.2s ease;
+}
+
+.ai-topbar-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.38);
+}
+
+.ai-topbar-btn--active {
+  background: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3);
+}
+
 /* Chatbox Window */
 .ai-chatbox-window {
   position: absolute;
@@ -74,6 +104,10 @@
   overflow: hidden;
   animation: ai-chatbox-appear 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: bottom right;
+}
+
+.ai-chatbox-window--no-trigger {
+  bottom: 0;
 }
 
 @keyframes ai-chatbox-appear {

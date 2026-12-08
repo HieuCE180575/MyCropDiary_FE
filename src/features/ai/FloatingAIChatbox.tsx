@@ -35,9 +35,22 @@ import {
 import '../../styles/ai-widget.css';
 
 /**
- * Component hộp thoại Trợ lý AI dạng nút nổi (Floating Widget) ở góc dưới màn hình.
+ * Props tùy chọn cho {@link FloatingAIChatbox} để hỗ trợ điều khiển đóng/mở từ bên ngoài
+ * (ví dụ: nút bật/tắt trên Top Navigation Bar trong AppLayout, ẩn nút nổi góc dưới phải).
  */
-export function FloatingAIChatbox() {
+export interface FloatingAIChatboxProps {
+  /** Trạng thái mở chatbox được điều khiển từ component cha (nếu truyền vào). */
+  open?: boolean;
+  /** Callback thông báo khi người dùng đóng/mở chatbox. */
+  onOpenChange?: (open: boolean) => void;
+  /** Ẩn nút nổi (floating button) góc dưới phải khi đã có nút bật/tắt trên Topbar. */
+  hideTrigger?: boolean;
+}
+
+/**
+ * Component hộp thoại Trợ lý AI dạng nút nổi (Floating Widget) hoặc điều khiển từ Topbar.
+ */
+export function FloatingAIChatbox({ open, onOpenChange, hideTrigger = false }: FloatingAIChatboxProps = {}) {
   // Lấy thông tin người dùng hiện tại để phân quyền hiển thị widget
   const { user } = useAuth();
   // Lấy ngữ cảnh trang trại đang chọn (tùy chọn vì widget có thể mount ở trang chưa vào workspace)
@@ -45,8 +58,14 @@ export function FloatingAIChatbox() {
   const selectedFarm = workspace?.selectedFarm ?? null;
   const { lang } = useLanguage();
 
-  // Trạng thái đóng/mở cửa sổ chatbox nổi
-  const [isOpen, setIsOpen] = useState(false);
+  // Trạng thái đóng/mở nội bộ (dùng khi không truyền prop `open` từ bên ngoài)
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+  const setIsOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   // Danh sách tin nhắn đang hiển thị trong cửa sổ chatbox
   const [messages, setMessages] = useState<AIMessageItem[]>([]);
   // Nội dung câu hỏi người dùng đang nhập trong ô input
@@ -242,11 +261,19 @@ export function FloatingAIChatbox() {
       ? ['VietGAP irrigation rules', 'Control fall armyworm', 'Tomato harvest criteria']
       : ['Quy chuẩn nước tưới VietGAP', 'Phòng trừ sâu keo mùa mưa', 'Tiêu chuẩn thu hoạch cà chua'];
 
+  if (hideTrigger && !isOpen) {
+    return null;
+  }
+
   return (
     <div className="ai-floating-widget">
       {/* Cửa sổ hộp thoại Chat AI nổi — chỉ mount khi isOpen === true */}
       {isOpen && (
-        <div className="ai-chatbox-window" role="dialog" aria-label="AI Assistant Chatbox">
+        <div
+          className={`ai-chatbox-window ${hideTrigger ? 'ai-chatbox-window--no-trigger' : ''}`}
+          role="dialog"
+          aria-label="AI Assistant Chatbox"
+        >
           {/* Thanh tiêu đề cửa sổ chat: avatar bot, trạng thái trực tuyến, nút làm mới & đóng */}
           <div className="ai-chatbox-header">
             <div className="ai-chatbox-title-wrap">
@@ -384,26 +411,28 @@ export function FloatingAIChatbox() {
         </div>
       )}
 
-      {/* Nút nổi bật/tắt cửa sổ Chatbox AI ở góc màn hình */}
-      <button
-        type="button"
-        className={`ai-floating-btn ${isOpen ? 'ai-floating-btn--open' : ''}`}
-        onClick={() => setIsOpen(!isOpen)}
-        title={lang === 'en' ? 'Chat with AI Assistant' : 'Trò chuyện cùng Trợ lý AI'}
-      >
-        {isOpen ? (
-          <>
-            <Icon name="close" size={20} />
-            <span>{lang === 'en' ? 'Close' : 'Đóng'}</span>
-          </>
-        ) : (
-          <>
-            <Icon name="bot" size={20} />
-            <span>{lang === 'en' ? 'Ask AI' : 'Hỏi AI'}</span>
-            <span className="ai-floating-btn-badge">AI</span>
-          </>
-        )}
-      </button>
+      {/* Nút nổi bật/tắt cửa sổ Chatbox AI ở góc màn hình (ẩn khi đã chuyển lên Topbar) */}
+      {!hideTrigger && (
+        <button
+          type="button"
+          className={`ai-floating-btn ${isOpen ? 'ai-floating-btn--open' : ''}`}
+          onClick={() => setIsOpen(!isOpen)}
+          title={lang === 'en' ? 'Chat with AI Assistant' : 'Trò chuyện cùng Trợ lý AI'}
+        >
+          {isOpen ? (
+            <>
+              <Icon name="close" size={20} />
+              <span>{lang === 'en' ? 'Close' : 'Đóng'}</span>
+            </>
+          ) : (
+            <>
+              <Icon name="bot" size={20} />
+              <span>{lang === 'en' ? 'Ask AI' : 'Hỏi AI'}</span>
+              <span className="ai-floating-btn-badge">AI</span>
+            </>
+          )}
+        </button>
+      )}
     </div>
   );
 }
