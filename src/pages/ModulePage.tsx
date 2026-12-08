@@ -16,6 +16,7 @@ import { CropSeasonsPage } from '../features/operations/CropSeasonsPage';
 import { TasksPage } from '../features/operations/TasksPage';
 import { VietGAPCompliancePage } from '../features/compliance/VietGAPCompliancePage';
 import { VietGapStandardsPage } from '../features/compliance/VietGapStandardsPage';
+import { InternalCriteriaPage } from '../features/compliance/InternalAssessmentCriteriaManager';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { AIAssistantPage } from '../features/ai/AIAssistantPage';
 
@@ -40,6 +41,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
   if (module.key === 'seasons') return <CropSeasonsPage />;
   if (module.key === 'tasks') return <TasksPage />;
   if (module.key === 'checklists' || module.key === 'assessments') return <VietGAPCompliancePage initialTab="checklists" />;
+  if (module.key === 'internal-criteria') return <InternalCriteriaPage />;
   if (module.key === 'standards' || module.key === 'vietgap-standards') return <VietGapStandardsPage />;
   if (module.key === 'environment') return <VietGAPCompliancePage initialTab="environment" />;
   if (module.key === 'training') return <VietGAPCompliancePage initialTab="training" />;

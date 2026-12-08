@@ -163,6 +163,16 @@ export const moduleDefinitions: ModuleDefinition[] = [
     "description": "Verify production compliance criteria according to VietGAP standards."
   },
   {
+    "key": "internal-criteria",
+    "path": "internal-criteria",
+    "title": "Internal Assessments",
+    "ucRange": "UC-29",
+    "group": "compliance",
+    "access": "farm",
+    "icon": "file-text",
+    "description": "Conduct internal assessments, view scoring history, and manage farm internal criteria."
+  },
+  {
     "key": "standards",
     "path": "standards",
     "title": "VietGAP Standards",

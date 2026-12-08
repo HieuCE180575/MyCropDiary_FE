@@ -4,6 +4,8 @@ import { useLanguage } from '../../shared/i18n/LanguageContext';
 import { useFarmWorkspace } from '../farm-management/FarmWorkspace';
 import { farmRole } from '../auth/accessPolicy';
 import { Button } from '../../shared/components/Button';
+import { Icon } from '../../shared/components/Icon';
+import { FileUpload } from '../../shared/components/FileUpload';
 import {
   fetchVietGapCriteriaApi,
   conductInternalAssessmentApi,
@@ -24,8 +26,10 @@ export function InternalAssessmentCreatePage() {
     title: '',
     notes: '',
     imageUrl: '',
-    itemScores: {} as Record<number, { score: number; notes: string }>,
+    itemScores: {} as Record<number, { score: number; notes: string; evidenceImageUrl: string }>,
   });
+  const [expandedOverallEvidence, setExpandedOverallEvidence] = useState(false);
+  const [expandedEvidenceIds, setExpandedEvidenceIds] = useState<Record<number, boolean>>({});
   const [submittingAssessment, setSubmittingAssessment] = useState(false);
   const handleOpenConductModal = async () => {
     if (!selectedFarm?.id) return;
@@ -34,9 +38,9 @@ export function InternalAssessmentCreatePage() {
     try {
       const crit = await fetchVietGapCriteriaApi(selectedFarm.id, { isActiveOnly: true });
       setFarmCriteria(crit);
-      const initialScores: Record<number, { score: number; notes: string }> = {};
+      const initialScores: Record<number, { score: number; notes: string; evidenceImageUrl: string }> = {};
       crit.forEach((c) => {
-        initialScores[c.criterionId] = { score: c.maxScore || 100, notes: '' };
+        initialScores[c.criterionId] = { score: c.maxScore || 100, notes: '', evidenceImageUrl: '' };
       });
       const quarter = Math.floor((new Date().getMonth() + 3) / 3);
       const year = new Date().getFullYear();
@@ -90,6 +94,7 @@ export function InternalAssessmentCreatePage() {
         assessmentCriterionId: c.criterionId,
         score: conductForm.itemScores[c.criterionId]?.score ?? c.maxScore,
         resultNotes: conductForm.itemScores[c.criterionId]?.notes || undefined,
+        evidenceImageUrl: conductForm.itemScores[c.criterionId]?.evidenceImageUrl?.trim() || undefined,
       }));
       const created = await conductInternalAssessmentApi(selectedFarm.id, {
         assessmentTitle: conductForm.title.trim(),
@@ -108,7 +113,7 @@ export function InternalAssessmentCreatePage() {
 
  useEffect(() => { void handleOpenConductModal(); }, [selectedFarm?.id]);
  return <div>
- <Link to="/assessments" className="ui-button ui-button--secondary ui-back-action" style={{ marginBottom: 20 }}>{lang === 'en' ? 'Back to assessments' : 'Quay lại danh sách đánh giá'}</Link>
+ <Link to="/internal-criteria" className="ui-button ui-button--secondary ui-back-action" style={{ marginBottom: 20 }}>{lang === 'en' ? 'Back to internal assessments' : 'Quay lại đánh giá nội bộ'}</Link>
  <section className="panel" style={{ padding: 24 }}>
  <h1 style={{ fontSize: 24, margin: '0 0 20px' }}>{lang === 'en' ? 'Conduct VietGAP assessment' : 'Tiến hành đánh giá VietGAP'}</h1>
                 <form onSubmit={handleSubmitConduct}>
@@ -145,6 +150,47 @@ export function InternalAssessmentCreatePage() {
                       />
                     </div>
 
+                    <div className="structured-field-card">
+                      <div className="structured-field-header" style={{ alignItems: 'center' }}>
+                        <span className="structured-field-label">
+                          {lang === 'en' ? 'Overall Evidence Photo / Document' : 'Ảnh / Tài liệu minh chứng chung của đợt đánh giá'}
+                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                          <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="compact"
+                            onClick={() => setExpandedOverallEvidence((prev) => !prev)}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}
+                          >
+                            <Icon name="camera" size={14} />
+                            {expandedOverallEvidence
+                              ? lang === 'en'
+                                ? 'Collapse'
+                                : 'Thu gọn'
+                              : conductForm.imageUrl
+                                ? lang === 'en'
+                                  ? 'Evidence attached'
+                                  : 'Đã đính kèm minh chứng'
+                                : lang === 'en'
+                                  ? 'Attach evidence'
+                                  : 'Đính kèm ảnh / tệp'}
+                          </Button>
+                        </div>
+                      </div>
+                      {expandedOverallEvidence && (
+                        <div style={{ marginTop: 12 }}>
+                          <FileUpload
+                            value={conductForm.imageUrl}
+                            onChange={(url) => setConductForm((p) => ({ ...p, imageUrl: url }))}
+                            folder="mycropdiary/assessments/internal"
+                            disabled={submittingAssessment}
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     <h4 style={{ margin: '10px 0 4px', fontSize: '14px', color: '#0f172a' }}>{(lang === 'en' ? "Score internal assessment criteria" : "Chấm điểm các tiêu chí đánh giá nội bộ")}</h4>
                     {loadingCriteria ? (
                       <p style={{ color: '#64748b', fontSize: '13px' }}>{(lang === 'en' ? "Loading active assessment criteria..." : "Đang nạp danh mục tiêu chí đang áp dụng...")}</p>
@@ -176,7 +222,7 @@ export function InternalAssessmentCreatePage() {
                                   : 'Nhập nhanh 10 tiêu chí mẫu TCVN'}
                             </Button>
                             <Link
-                              to="/assessments#internal-criteria"
+                              to="/internal-criteria?tab=criteria"
                               className="ui-button ui-button--secondary"
                               style={{ textDecoration: 'none' }}
                             >
@@ -209,6 +255,7 @@ export function InternalAssessmentCreatePage() {
                                     [c.criterionId]: {
                                       score: val,
                                       notes: p.itemScores[c.criterionId]?.notes || '',
+                                      evidenceImageUrl: p.itemScores[c.criterionId]?.evidenceImageUrl || '',
                                     },
                                   },
                                 }));
@@ -230,19 +277,63 @@ export function InternalAssessmentCreatePage() {
                                     [c.criterionId]: {
                                       score: p.itemScores[c.criterionId]?.score ?? c.maxScore,
                                       notes: val,
+                                      evidenceImageUrl: p.itemScores[c.criterionId]?.evidenceImageUrl || '',
                                     },
                                   },
                                 }));
                               }}
                               style={{ flex: '1 1 220px', minWidth: 0 }}
                             />
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="compact"
+                              onClick={() =>
+                                setExpandedEvidenceIds((prev) => ({
+                                  ...prev,
+                                  [c.criterionId]: !prev[c.criterionId],
+                                }))
+                              }
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}
+                            >
+                              <Icon name="camera" size={14} />
+                              {conductForm.itemScores[c.criterionId]?.evidenceImageUrl
+                                ? lang === 'en'
+                                  ? 'Evidence attached'
+                                  : 'Đã đính kèm minh chứng'
+                                : lang === 'en'
+                                  ? 'Attach evidence'
+                                  : 'Đính kèm ảnh / tệp'}
+                            </Button>
                           </div>
+                          {expandedEvidenceIds[c.criterionId] && (
+                            <div style={{ marginTop: 12 }}>
+                              <FileUpload
+                                value={conductForm.itemScores[c.criterionId]?.evidenceImageUrl || ''}
+                                onChange={(url) =>
+                                  setConductForm((p) => ({
+                                    ...p,
+                                    itemScores: {
+                                      ...p.itemScores,
+                                      [c.criterionId]: {
+                                        score: p.itemScores[c.criterionId]?.score ?? c.maxScore,
+                                        notes: p.itemScores[c.criterionId]?.notes || '',
+                                        evidenceImageUrl: url,
+                                      },
+                                    },
+                                  }))
+                                }
+                                folder="mycropdiary/assessments/internal"
+                                disabled={submittingAssessment}
+                              />
+                            </div>
+                          )}
                         </div>
                       ))
                     )}
                   </div>
                   <div className="confirm-actions" style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--color-border)' }}>
-                    <Button className={'ui-cancel-button'} variant="secondary" onClick={() => navigate('/assessments')}>
+                    <Button className={'ui-cancel-button'} variant="secondary" onClick={() => navigate('/internal-criteria')}>
                       {(lang === 'en' ? "Cancel" : "Hủy")}
                     </Button>
                     <Button type="submit" variant="primary" disabled={loadingCriteria || !farmCriteria.length || submittingAssessment}>

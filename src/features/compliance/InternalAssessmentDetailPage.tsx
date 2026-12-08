@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../../shared/i18n/LanguageContext';
+import { Icon } from '../../shared/components/Icon';
+import { parseEvidenceFiles } from '../../shared/api/fileUploadService';
 import { fetchInternalAssessmentDetailsApi, type InternalAssessmentResp } from './vietgapComplianceService';
 
 export function InternalAssessmentDetailPage() {
@@ -23,8 +25,8 @@ export function InternalAssessmentDetailPage() {
     return () => { active = false; };
   }, [assessmentId, lang]);
   return <div>
-    <Link to="/assessments" className="ui-button ui-button--secondary ui-back-action" style={{ marginBottom: 20 }}>
-      {lang === 'en' ? 'Back to assessments' : 'Quay lại danh sách đánh giá'}
+    <Link to="/internal-criteria" className="ui-button ui-button--secondary ui-back-action" style={{ marginBottom: 20 }}>
+      {lang === 'en' ? 'Back to internal assessments' : 'Quay lại đánh giá nội bộ'}
     </Link>
     {loading && <p role="status">{lang === 'en' ? 'Loading...' : 'Đang tải...'}</p>}
     {error && <p role="alert">{error}</p>}
@@ -57,20 +59,101 @@ export function InternalAssessmentDetailPage() {
                     </div>
                   )}
 
-                  <h4 style={{ margin: '0 0 10px', fontSize: '14.5px', color: '#0f172a' }}>{(lang === 'en' ? "Detailed VietGAP criteria scores" : "Bảng điểm chi tiết từng tiêu chí VietGAP")}</h4>
+                  {detail.evidenceImageUrl && parseEvidenceFiles(detail.evidenceImageUrl).length > 0 && (
+                    <div style={{ marginBottom: '20px' }}>
+                      <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '8px' }}>
+                        {lang === 'en' ? 'Overall Evidence Attachments:' : 'Tệp / Ảnh minh chứng chung:'}
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                        {parseEvidenceFiles(detail.evidenceImageUrl).map((file, idx) => (
+                          <a
+                            key={`${file.url}-${idx}`}
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '6px 10px',
+                              borderRadius: '8px',
+                              border: '1px solid #cbd5e1',
+                              background: '#f8fafc',
+                              color: '#0f172a',
+                              fontSize: '13px',
+                              textDecoration: 'none',
+                            }}
+                          >
+                            {/\.(png|jpe?g|webp|gif)(\?|$)/i.test(file.url) || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '') ? (
+                              <img
+                                src={file.url}
+                                alt={file.name}
+                                style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: '6px' }}
+                              />
+                            ) : (
+                              <Icon name="file-text" size={16} />
+                            )}
+                            <span>{file.name || (lang === 'en' ? 'View attachment' : 'Xem minh chứng')}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <h4 style={{ margin: '0 0 10px', fontSize: '14.5px', color: '#0f172a' }}>{(lang === 'en' ? "Detailed internal criteria scores" : "Bảng điểm chi tiết từng tiêu chí nội bộ")}</h4>
                   {detail.items && detail.items.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {detail.items.map((it) => (
-                        <div key={it.internalAssessmentItemId} style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div>
-                            <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{(lang === 'en' ? it.criterionName || "Assessment criteria" : it.criterionName || 'Tiêu chí đánh giá')}</strong>
-                            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>{(lang === 'en' ? it.resultNotes || "Meets technical requirements" : it.resultNotes || 'Đạt yêu cầu tiêu chuẩn kỹ thuật')}</p>
+                      {detail.items.map((it) => {
+                        const itemFiles = it.evidenceImageUrl ? parseEvidenceFiles(it.evidenceImageUrl) : [];
+                        return (
+                          <div key={it.internalAssessmentItemId} style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#ffffff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                              <div>
+                                <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{(lang === 'en' ? it.criterionName || "Assessment criteria" : it.criterionName || 'Tiêu chí đánh giá')}</strong>
+                                <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>{(lang === 'en' ? it.resultNotes || "Meets technical requirements" : it.resultNotes || 'Đạt yêu cầu tiêu chuẩn kỹ thuật')}</p>
+                              </div>
+                              <span style={{ fontWeight: 700, color: '#059669', fontSize: '14px', whiteSpace: 'nowrap' }}>
+                                {it.score} / {it.maxScore || 100} {(lang === 'en' ? " points" : " điểm")}
+                              </span>
+                            </div>
+                            {itemFiles.length > 0 && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
+                                {itemFiles.map((file, idx) => (
+                                  <a
+                                    key={`${file.url}-${idx}`}
+                                    href={file.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '8px',
+                                      padding: '5px 10px',
+                                      borderRadius: '8px',
+                                      border: '1px solid #e2e8f0',
+                                      background: '#f8fafc',
+                                      color: '#0f172a',
+                                      fontSize: '12.5px',
+                                      textDecoration: 'none',
+                                    }}
+                                  >
+                                    {/\.(png|jpe?g|webp|gif)(\?|$)/i.test(file.url) || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '') ? (
+                                      <img
+                                        src={file.url}
+                                        alt={file.name}
+                                        style={{ width: 38, height: 38, objectFit: 'cover', borderRadius: '6px' }}
+                                      />
+                                    ) : (
+                                      <Icon name="file-text" size={15} />
+                                    )}
+                                    <span>{file.name || (lang === 'en' ? 'View evidence' : 'Xem minh chứng')}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                          <span style={{ fontWeight: 700, color: '#059669', fontSize: '14px' }}>
-                            {it.score} / {it.maxScore || 100} {(lang === 'en' ? " points" : " điểm")}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p style={{ color: '#94a3b8', fontSize: '13px' }}>{(lang === 'en' ? "No detailed criterion scores available." : "Không có chi tiết điểm số từng tiêu chí.")}</p>

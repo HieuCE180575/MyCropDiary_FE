@@ -240,6 +240,11 @@ export async function fetchVietGapCriteriaApi(
   return res.data || [];
 }
 
+export async function fetchVietGapCriterionDetailsApi(criterionId: number): Promise<VietGapCriterionResp> {
+  const res = await apiRequest<ApiResponse<VietGapCriterionResp>>(`/vietgap-criteria/${criterionId}`);
+  return res.data;
+}
+
 export async function createVietGapCriterionApi(
   farmId: number,
   payload: CreateVietGapCriterionPayload
