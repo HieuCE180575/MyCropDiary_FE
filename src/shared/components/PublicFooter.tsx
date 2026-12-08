@@ -77,21 +77,21 @@ export function PublicFooter() {
                 <Icon name="phone" className="contact-icon" />
                 <div>
                   <strong>{translate("Technical Hotline:")}</strong>
-                  <p>1900 6868 ({translate('Toll-Free 24/7')})</p>
+                  <p>(0292) 730 3636</p>
                 </div>
               </li>
               <li>
                 <Icon name="mail" className="contact-icon" />
                 <div>
                   <strong>{translate("Support Email:")}</strong>
-                  <p>support@mycropdiary.vn</p>
+                  <p>mycropdiary.support@gmail.com</p>
                 </div>
               </li>
               <li>
                 <Icon name="plots" className="contact-icon" />
                 <div>
                   <strong>{translate("Headquarters:")}</strong>
-                  <p>{translate("High-Tech Park, Thu Duc City, Ho Chi Minh City")}</p>
+                  <p>{translate("600 Nguyen Van Cu Extension, An Binh Ward, Can Tho City")}</p>
                 </div>
               </li>
             </ul>

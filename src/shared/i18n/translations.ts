@@ -2233,7 +2233,7 @@ export const translations = {
     "Technical Hotline:": "Đường dây hỗ trợ kỹ thuật:",
     "Support Email:": "Email hỗ trợ:",
     "Headquarters:": "Trụ sở:",
-    "High-Tech Park, Thu Duc City, Ho Chi Minh City": "Khu Công nghệ cao, Thành phố Thủ Đức, Thành phố Hồ Chí Minh",
+    "600 Nguyen Van Cu Extension, An Binh Ward, Can Tho City": "600 Nguyễn Văn Cừ Nối Dài, phường An Bình, TP. Cần Thơ",
     "Terms of Service": "Điều khoản dịch vụ",
     "Privacy Policy": "Chính sách bảo mật",
     "VietGAP Standard": "Tiêu chuẩn VietGAP",
