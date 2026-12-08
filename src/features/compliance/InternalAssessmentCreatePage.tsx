@@ -9,7 +9,6 @@ import { FileUpload } from '../../shared/components/FileUpload';
 import {
   fetchVietGapCriteriaApi,
   conductInternalAssessmentApi,
-  importTcvnCriteriaApi,
   type VietGapCriterionResp,
 } from './vietgapComplianceService';
 
@@ -21,7 +20,6 @@ export function InternalAssessmentCreatePage() {
  const [assessmentError, setAssessmentError] = useState<string | null>(null);
   const [farmCriteria, setFarmCriteria] = useState<VietGapCriterionResp[]>([]);
   const [loadingCriteria, setLoadingCriteria] = useState(false);
-  const [importingSamples, setImportingSamples] = useState(false);
   const [conductForm, setConductForm] = useState({
     title: '',
     notes: '',
@@ -61,26 +59,6 @@ export function InternalAssessmentCreatePage() {
       setAssessmentError(err instanceof Error ? err.message : 'Unable to load criteria.');
     } finally {
       setLoadingCriteria(false);
-    }
-  };
-
-  const handleQuickImportSamples = async () => {
-    if (!selectedFarm?.id || importingSamples) return;
-    setAssessmentError(null);
-    setImportingSamples(true);
-    try {
-      await importTcvnCriteriaApi(selectedFarm.id);
-      await handleOpenConductModal();
-    } catch (err) {
-      setAssessmentError(
-        err instanceof Error
-          ? err.message
-          : lang === 'en'
-            ? 'Unable to import TCVN sample criteria.'
-            : 'Không thể nhập nhanh bộ 10 tiêu chí mẫu TCVN.'
-      );
-    } finally {
-      setImportingSamples(false);
     }
   };
 
@@ -199,31 +177,17 @@ export function InternalAssessmentCreatePage() {
                         <p style={{ margin: 0, color: '#475569', fontSize: '13.5px' }}>
                           {isOwner
                             ? lang === 'en'
-                              ? 'No active internal assessment criteria found for this farm. Import the 10 TCVN sample criteria now or add custom criteria to begin scoring.'
-                              : 'Trang trại chưa có tiêu chí đánh giá nội bộ nào đang áp dụng. Bạn có thể nhập nhanh 10 tiêu chí mẫu TCVN ngay tại đây hoặc sang trang quản lý để tự thêm tiêu chí.'
+                              ? 'No active internal assessment criteria found for this farm. Add custom criteria to begin scoring.'
+                              : 'Trang trại chưa có tiêu chí đánh giá nội bộ nào đang áp dụng. Vui lòng thêm tiêu chí ở mục Quản lý tiêu chí nội bộ để bắt đầu chấm điểm.'
                             : lang === 'en'
                               ? 'No active criteria available for assessment. Please contact the farm owner to configure criteria.'
                               : 'Chưa có tiêu chí nào đang áp dụng để chấm điểm. Vui lòng liên hệ chủ trang trại để cấu hình tiêu chí.'}
                         </p>
                         {isOwner && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                            <Button
-                              type="button"
-                              variant="primary"
-                              loading={importingSamples}
-                              onClick={() => void handleQuickImportSamples()}
-                            >
-                              {importingSamples
-                                ? lang === 'en'
-                                  ? 'Importing...'
-                                  : 'Đang nhập...'
-                                : lang === 'en'
-                                  ? 'Import 10 TCVN Sample Criteria'
-                                  : 'Nhập nhanh 10 tiêu chí mẫu TCVN'}
-                            </Button>
                             <Link
                               to="/internal-criteria?tab=criteria"
-                              className="ui-button ui-button--secondary"
+                              className="ui-button ui-button--primary"
                               style={{ textDecoration: 'none' }}
                             >
                               {lang === 'en' ? 'Manage Internal Criteria' : 'Thêm / Quản lý tiêu chí nội bộ'}

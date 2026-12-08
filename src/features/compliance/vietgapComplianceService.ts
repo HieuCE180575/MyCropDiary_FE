@@ -256,13 +256,6 @@ export async function createVietGapCriterionApi(
   return res.data;
 }
 
-export async function importTcvnCriteriaApi(farmId: number): Promise<VietGapCriterionResp[]> {
-  const res = await apiRequest<ApiResponse<VietGapCriterionResp[]>>(`/farms/${farmId}/vietgap-criteria/import-tcvn`, {
-    method: 'POST',
-  });
-  return res.data || [];
-}
-
 export async function updateVietGapCriterionApi(
   criterionId: number,
   payload: UpdateVietGapCriterionPayload

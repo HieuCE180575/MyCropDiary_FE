@@ -19,7 +19,6 @@ import {
   fetchVietGapCriterionDetailsApi,
   fetchInternalAssessmentHistoryApi,
   createVietGapCriterionApi,
-  importTcvnCriteriaApi,
   updateVietGapCriterionApi,
   deleteVietGapCriterionApi,
 } from './vietgapComplianceService';
@@ -71,10 +70,6 @@ export function InternalAssessmentCriteriaManager({
   const [formState, setFormState] = useState<CriterionFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Import TCVN confirmation state
-  const [isImportConfirmOpen, setIsImportConfirmOpen] = useState(false);
-  const [importing, setImporting] = useState(false);
 
   // Toggle active loading id
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -231,41 +226,6 @@ export function InternalAssessmentCriteriaManager({
     }
   };
 
-  const handleConfirmImportTcvn = async () => {
-    setImporting(true);
-    setToast(null);
-    try {
-      const imported = await importTcvnCriteriaApi(farmId);
-      const count = imported.length;
-      setIsImportConfirmOpen(false);
-      setToast({
-        type: 'success',
-        text:
-          count > 0
-            ? lang === 'en'
-              ? `Imported ${count} TCVN sample criteria (${10 - count} duplicate criteria skipped).`
-              : `Đã nạp thành công ${count} tiêu chí mẫu TCVN (bỏ qua ${10 - count} tiêu chí đã tồn tại).`
-            : lang === 'en'
-              ? 'All 10 TCVN sample criteria already exist in this farm.'
-              : 'Cả 10 tiêu chí mẫu TCVN đều đã tồn tại trong trang trại.',
-      });
-      await loadCriteria();
-    } catch (err) {
-      setIsImportConfirmOpen(false);
-      setToast({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : lang === 'en'
-              ? 'Unable to import TCVN sample criteria.'
-              : 'Không thể nhập bộ tiêu chí mẫu TCVN.',
-      });
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const handleQuickToggleActive = async (item: VietGapCriterionResp) => {
     setTogglingId(item.criterionId);
     setToast(null);
@@ -355,26 +315,15 @@ export function InternalAssessmentCriteriaManager({
           </Link>
 
           {isOwner && (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setIsImportConfirmOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <Icon name="database" size={15} />
-                {lang === 'en' ? 'Import 10 TCVN Samples' : 'Nhập 10 tiêu chí mẫu TCVN'}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={openCreateModal}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <Icon name="plus" size={15} />
-                {lang === 'en' ? 'Add Criterion' : 'Thêm tiêu chí'}
-              </Button>
-            </>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={openCreateModal}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Icon name="plus" size={15} />
+              {lang === 'en' ? 'Add Criterion' : 'Thêm tiêu chí'}
+            </Button>
           )}
         </div>
       </PageHeading>
@@ -460,8 +409,8 @@ export function InternalAssessmentCriteriaManager({
           description={
             isOwner
               ? lang === 'en'
-                ? 'Add your own scoring criteria or import the 10 TCVN 11892-1:2017 sample criteria to start scoring.'
-                : 'Chủ trang trại có thể tự thêm tiêu chí chấm điểm hoặc nhập nhanh bộ 10 tiêu chí mẫu TCVN 11892-1:2017.'
+                ? 'Add your own internal assessment criteria to start scoring your farm.'
+                : 'Chủ trang trại có thể tự thêm các tiêu chí đánh giá nội bộ để bắt đầu chấm điểm.'
               : lang === 'en'
                 ? 'The farm owner has not configured internal assessment criteria yet.'
                 : 'Chủ trang trại chưa cấu hình tiêu chí đánh giá nội bộ cho trang trại này.'
@@ -469,10 +418,6 @@ export function InternalAssessmentCriteriaManager({
           action={
             isOwner ? (
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <Button type="button" variant="secondary" onClick={() => setIsImportConfirmOpen(true)}>
-                  <Icon name="database" size={15} />{' '}
-                  {lang === 'en' ? 'Import 10 TCVN Samples' : 'Nhập 10 tiêu chí mẫu TCVN'}
-                </Button>
                 <Button type="button" variant="primary" onClick={openCreateModal}>
                   <Icon name="plus" size={15} /> {lang === 'en' ? 'Add Criterion' : 'Thêm tiêu chí'}
                 </Button>
@@ -888,26 +833,6 @@ export function InternalAssessmentCriteriaManager({
           </div>
         </form>
       </Modal>
-
-      {/* Confirm Import 10 TCVN Sample Criteria */}
-      <ConfirmDialog
-        open={isImportConfirmOpen}
-        title={
-          lang === 'en'
-            ? 'Import 10 TCVN 11892-1:2017 Sample Criteria'
-            : 'Nhập bộ 10 tiêu chí mẫu TCVN 11892-1:2017'
-        }
-        description={
-          lang === 'en'
-            ? 'The system will add 10 standard VietGAP internal scoring criteria (100 points each) to this farm. Any criteria with duplicate names will be automatically skipped.'
-            : 'Hệ thống sẽ nạp 10 tiêu chí đánh giá nội bộ chuẩn VietGAP TCVN 11892-1:2017 (thang điểm 100) vào trang trại. Các tiêu chí đã tồn tại sẽ được tự động bỏ qua.'
-        }
-        confirmLabel={lang === 'en' ? 'Import Now' : 'Nhập ngay'}
-        cancelLabel={lang === 'en' ? 'Cancel' : 'Hủy'}
-        loading={importing}
-        onConfirm={() => void handleConfirmImportTcvn()}
-        onClose={() => !importing && setIsImportConfirmOpen(false)}
-      />
 
       {/* Confirm Delete Criterion */}
       <ConfirmDialog
