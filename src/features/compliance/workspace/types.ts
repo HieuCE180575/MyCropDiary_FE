@@ -82,3 +82,72 @@ export function getCategoryIconName(categoryCode?: string | null): string {
   const match = AUDIT_CATEGORIES.find((c) => c.code === categoryCode);
   return match?.iconName ?? 'check';
 }
+
+export function getRuleLevelLabel(level?: string | null, lang: string = 'vi'): string {
+  switch ((level ?? '').toUpperCase()) {
+    case 'MUST':
+      return lang === 'en' ? 'Mandatory' : 'Bắt buộc';
+    case 'MAJOR':
+      return lang === 'en' ? 'Major' : 'Quan trọng';
+    case 'MINOR':
+      return lang === 'en' ? 'Minor' : 'Khuyến nghị';
+    case 'RECOMMENDED':
+      return lang === 'en' ? 'Recommended' : 'Khuyến khích';
+    default:
+      return lang === 'en' ? 'Standard' : 'Tiêu chuẩn';
+  }
+}
+
+export function getRuleLevelKey(level?: string | null): 'must' | 'major' | 'minor' | 'recommended' {
+  switch ((level ?? '').toUpperCase()) {
+    case 'MUST':
+      return 'must';
+    case 'MAJOR':
+      return 'major';
+    case 'RECOMMENDED':
+      return 'recommended';
+    default:
+      return 'minor';
+  }
+}
+
+export function getResultStatusLabel(status?: string | null, lang: string = 'vi'): string {
+  switch ((status ?? '').toLowerCase()) {
+    case 'pass':
+      return lang === 'en' ? 'Pass' : 'Đạt';
+    case 'fail':
+      return lang === 'en' ? 'Fail' : 'Chưa đạt';
+    case 'not_applicable':
+      return lang === 'en' ? 'Not Applicable' : 'Không áp dụng';
+    case 'pending':
+    default:
+      return lang === 'en' ? 'Pending' : 'Chờ đánh giá';
+  }
+}
+
+export function getResultStatusShortLabel(status?: string | null, lang: string = 'vi'): string {
+  switch ((status ?? '').toLowerCase()) {
+    case 'pass':
+      return lang === 'en' ? 'Pass' : 'Đạt';
+    case 'fail':
+      return lang === 'en' ? 'Fail' : 'Chưa đạt';
+    case 'not_applicable':
+      return lang === 'en' ? 'N/A' : 'K.áp dụng';
+    case 'pending':
+    default:
+      return lang === 'en' ? 'Pending' : 'Chờ đánh giá';
+  }
+}
+
+export function getRunStatusLabel(status?: string | null, lang: string = 'vi'): string {
+  switch ((status ?? '').toLowerCase()) {
+    case 'completed':
+      return lang === 'en' ? 'Completed' : 'Đã hoàn thành';
+    case 'in_progress':
+      return lang === 'en' ? 'In Progress' : 'Đang thực hiện';
+    case 'cancelled':
+      return lang === 'en' ? 'Cancelled' : 'Đã hủy';
+    default:
+      return lang === 'en' ? 'Open' : 'Đang mở';
+  }
+}

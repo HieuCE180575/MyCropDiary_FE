@@ -25,7 +25,7 @@ export function AuditConfirmationModal({
     <div
       className="modal-backdrop"
       style={{
-        zIndex: 1100,
+        zIndex: 10100,
         backgroundColor: 'rgba(15, 23, 42, 0.6)',
         backdropFilter: 'blur(3px)',
         display: 'flex',
