@@ -346,6 +346,16 @@ export function FarmRegistrationForm({
 
     if (hasFormErrors(nextErrors)) return;
 
+    const existingEvidence = parseEvidenceFiles(values.documentUrl);
+    if (pendingFiles.length === 0 && existingEvidence.length === 0) {
+      setLocalUploadError(
+        lang === 'en'
+          ? 'Please attach at least one supporting farm document or image.'
+          : 'Vui lòng đính kèm ít nhất một tài liệu hoặc hình ảnh chứng minh trang trại.'
+      );
+      return;
+    }
+
     let finalValues = values;
     if (pendingFiles.length > 0) {
       setUploadingFiles(true);
@@ -820,7 +830,7 @@ export function FarmRegistrationForm({
           value={values.documentUrl}
           onChange={(url) => updateField('documentUrl', url)}
           error={localUploadError || (touched.documentUrl && errors.documentUrl ? translate(errors.documentUrl, lang === 'en' ? ({ 'Dữ liệu tài liệu minh chứng không hợp lệ.': 'Invalid supporting document data.', 'Đường dẫn tài liệu không vượt quá 2000 ký tự.': 'The document URL must not exceed 2,000 characters.' } as Record<string, string>)[errors.documentUrl] : undefined) : undefined)}
-          label={lang === 'en' ? 'Supporting Farm Documents & Images' : 'Tài liệu & Hình ảnh minh chứng trang trại'}
+          label={lang === 'en' ? 'Supporting Farm Documents & Images *' : 'Tài liệu & Hình ảnh minh chứng trang trại *'}
           hint={lang === 'en' ? 'Select farm photos or PDF certificates. Files will only be uploaded after you click Submit Registration.' : 'Chọn ảnh chụp thực tế nông trại hoặc file PDF chứng nhận VietGAP. Tệp sẽ chỉ được tải lên sau khi bạn bấm Gửi đăng ký.'}
           folder="mycropdiary/evidence"
           disabled={submitting || uploadingFiles}

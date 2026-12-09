@@ -24,7 +24,8 @@ interface VietGapReportExportModalProps {
   farmId: number;
   farmName: string;
   farmAddress?: string | null;
-  cropSeasonId: number;
+  cropSeasonId: number | null;
+  seasonIds?: number[];
   seasonName: string;
 }
 
@@ -84,6 +85,7 @@ export function VietGapReportExportModal({
   farmName,
   farmAddress,
   cropSeasonId,
+  seasonIds = [],
   seasonName,
 }: VietGapReportExportModalProps) {
   const { lang } = useLanguage();
@@ -104,18 +106,39 @@ export function VietGapReportExportModal({
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [seasonRes, blocksRes, actRes, matRes, purRes, harvRes, wasteRes, eqRes, cpRes] = await Promise.all([
-        fetchCropSeasonDetail(cropSeasonId).catch(() => null),
-        fetchBlocksInSeason(cropSeasonId).catch(() => []),
-        apiRequest<ApiResponse<{ items?: FarmingActivity[]; content?: FarmingActivity[] }>>(
-          `/farming-activities?cropSeasonId=${cropSeasonId}&size=200`
-        ).catch(() => null),
+      const isAllSeasons = cropSeasonId === null;
+      const activitiesPromise = isAllSeasons
+        ? Promise.all(
+            seasonIds.map((sid) =>
+              apiRequest<ApiResponse<{ items?: FarmingActivity[]; content?: FarmingActivity[] }>>(
+                `/farming-activities?cropSeasonId=${sid}&size=200`
+              )
+                .then((res) => res?.data?.items || res?.data?.content || [])
+                .catch(() => [] as FarmingActivity[])
+            )
+          ).then((lists) =>
+            lists.flat().sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''))
+          )
+        : apiRequest<ApiResponse<{ items?: FarmingActivity[]; content?: FarmingActivity[] }>>(
+            `/farming-activities?cropSeasonId=${cropSeasonId}&size=200`
+          )
+            .then((res) => res?.data?.items || res?.data?.content || [])
+            .catch(() => [] as FarmingActivity[]);
+
+      const [seasonRes, blocksRes, actList, matRes, purRes, harvRes, wasteRes, eqRes, cpRes] = await Promise.all([
+        isAllSeasons ? Promise.resolve(null) : fetchCropSeasonDetail(cropSeasonId).catch(() => null),
+        isAllSeasons ? Promise.resolve([]) : fetchBlocksInSeason(cropSeasonId).catch(() => []),
+        activitiesPromise,
         apiRequest<ApiResponse<{ items?: MaterialUsageItem[]; content?: MaterialUsageItem[] }>>(
-          `/material-usages?cropSeasonId=${cropSeasonId}&size=200`
+          isAllSeasons
+            ? `/material-usages?farmId=${farmId}&size=200`
+            : `/material-usages?cropSeasonId=${cropSeasonId}&size=200`
         ).catch(() => null),
         fetchInputPurchases(farmId).catch(() => []),
         apiRequest<ApiResponse<{ items?: HarvestItem[]; content?: HarvestItem[] }>>(
-          `/harvest-records?cropSeasonId=${cropSeasonId}&size=200`
+          isAllSeasons
+            ? `/harvest-records/farms/${farmId}?size=200`
+            : `/harvest-records?cropSeasonId=${cropSeasonId}&size=200`
         ).catch(() => null),
         fetchHazardousWastesApi(farmId).catch(() => []),
         fetchEquipmentMaintenancesApi(farmId).catch(() => []),
@@ -124,9 +147,7 @@ export function VietGapReportExportModal({
 
       setSeasonDetail(seasonRes);
       setBlocks(blocksRes || []);
-      
-      const actList = actRes?.data?.items || actRes?.data?.content || [];
-      setActivities(actList);
+      setActivities(actList || []);
 
       const matList = matRes?.data?.items || matRes?.data?.content || [];
       setMaterialUsages(matList);
@@ -149,10 +170,10 @@ export function VietGapReportExportModal({
   };
 
   React.useEffect(() => {
-    if (isOpen && cropSeasonId) {
+    if (isOpen && farmId) {
       void loadAllData();
     }
-  }, [isOpen, cropSeasonId]);
+  }, [isOpen, farmId, cropSeasonId, seasonIds.join(',')]);
 
   const handlePrint = () => {
     window.print();
@@ -230,14 +251,14 @@ export function VietGapReportExportModal({
         pageIndex += 1;
       }
 
-      const safeSeason = (seasonName || `season-${cropSeasonId}`)
+      const safeSeason = (seasonName || (cropSeasonId ? `season-${cropSeasonId}` : `farm-${farmId}`))
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9-_]+/g, '_')
         .replace(/^_+|_+$/g, '')
         .slice(0, 60);
       const today = new Date().toISOString().slice(0, 10);
-      pdf.save(`VietGAP_Dossier_${safeSeason || cropSeasonId}_${today}.pdf`);
+      pdf.save(`VietGAP_Dossier_${safeSeason || (cropSeasonId ?? farmId)}_${today}.pdf`);
     } catch {
       setPdfError(
         lang === 'en'

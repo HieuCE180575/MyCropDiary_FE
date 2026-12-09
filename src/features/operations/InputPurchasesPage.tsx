@@ -33,6 +33,7 @@ import {
   type CreateInputPurchasePayload,
   type PurchaseItemPayload,
 } from './procurementService';
+import { fetchWarehousesApi, type WarehouseResp } from '../inventory/warehouseService';
 
 export function InputPurchasesPage({ embedded = false }: { embedded?: boolean }) {
   const { lang, t: translate } = useLanguage();
@@ -42,6 +43,7 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
 
   const [purchases, setPurchases] = useState<InputPurchaseItem[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseResp[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ text: TranslationMessage; type: 'success' | 'error' } | null>(null);
@@ -67,6 +69,7 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
   // Create Purchase Modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newSupplierId, setNewSupplierId] = useState<number | ''>('');
+  const [newWarehouseId, setNewWarehouseId] = useState<number | ''>('');
   const [newPurchaseDate, setNewPurchaseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [newReferenceNo, setNewReferenceNo] = useState('');
   const [newWarehouseReceiptNo, setNewWarehouseReceiptNo] = useState('');
@@ -101,12 +104,14 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
     setLoading(true);
     setLoadError(null);
     try {
-      const [purchasesData, suppliersData] = await Promise.all([
+      const [purchasesData, suppliersData, warehousesData] = await Promise.all([
         fetchInputPurchases(farmId),
         fetchSuppliers(farmId),
+        fetchWarehousesApi(farmId).catch(() => []),
       ]);
       setPurchases(purchasesData);
       setSuppliers(suppliersData);
+      setWarehouses(warehousesData);
     } catch (err) {
       setLoadError((lang === 'en' ? err instanceof Error ? translate(err.message) : "Unable to load material purchases." : err instanceof Error ? err.message : 'Không thể tải danh sách mua vật tư.'));
     } finally {
@@ -263,16 +268,31 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!farmId) return;
+    if (!newSupplierId) {
+      setNotification({ text: lang === 'en' ? 'Please select a supplier.' : 'Vui lòng chọn nhà cung cấp.', type: 'error' });
+      return;
+    }
+    if (!newPurchaseDate) {
+      setNotification({ text: lang === 'en' ? 'Please select a purchase date.' : 'Vui lòng chọn ngày mua hàng.', type: 'error' });
+      return;
+    }
+    const defaultWarehouseId = newWarehouseId ? Number(newWarehouseId) : undefined;
     const normalizedItems: PurchaseItemPayload[] = newItems.map((item) => {
       const typed = (item.materialName ?? '').trim();
+      const resolvedWarehouseId = item.warehouseId ?? defaultWarehouseId;
       const matched =
         (item.materialId ? materialOptions.find((m) => m.id === item.materialId) : undefined) ??
         (typed ? materialOptions.find((m) => m.materialName.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) : undefined);
       if (matched) {
-        return { materialId: matched.id, quantity: item.quantity, unitCost: item.unitCost, warehouseId: item.warehouseId };
+        return { materialId: matched.id, quantity: item.quantity, unitCost: item.unitCost, warehouseId: resolvedWarehouseId };
       }
-      return { materialName: typed, quantity: item.quantity, unitCost: item.unitCost, warehouseId: item.warehouseId };
+      return { materialName: typed, quantity: item.quantity, unitCost: item.unitCost, warehouseId: resolvedWarehouseId };
     });
+
+    if (normalizedItems.some((item) => !item.warehouseId)) {
+      setNotification({ text: lang === 'en' ? 'Please select a destination warehouse.' : 'Vui lòng chọn kho nhập hàng liên kết.', type: 'error' });
+      return;
+    }
 
     if (normalizedItems.length === 0 || normalizedItems.some((item) => !item.materialId && !item.materialName)) {
       setNotification({ text: lang === 'en' ? 'Select or enter a material name for every item.' : 'Vui lòng chọn hoặc nhập tên vật tư cho từng mặt hàng.', type: 'error' });
@@ -300,6 +320,7 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
       setOpenMaterialIdx(null);
       // Reset form
       setNewSupplierId('');
+      setNewWarehouseId('');
       setNewReferenceNo('');
       setNewWarehouseReceiptNo('');
       setNewNotes('');
@@ -766,11 +787,12 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
               <div className="structured-field-card">
                 <div className="structured-field-header">
                   <label className="structured-field-label" htmlFor="input-purchases-page-field-2">
-                  {lang === 'en' ? 'Supplier' : 'Nhà cung cấp'}
+                  {lang === 'en' ? 'Supplier' : 'Nhà cung cấp'}{' '}<span style={{ color: 'var(--color-danger)' }}>*</span>
                 </label>
-                  <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+                  <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
                 </div>
                 <select id="input-purchases-page-field-2" className="ui-select"
+                  required
                   value={newSupplierId}
                   onChange={(e) => setNewSupplierId(e.target.value ? Number(e.target.value) : '')}
                   style={{ width: '100%', padding: '8px 12px' }}
@@ -831,6 +853,34 @@ export function InputPurchasesPage({ embedded = false }: { embedded?: boolean })
                   style={{ width: '100%', padding: '8px 12px' }}
                 />
               </div>
+            </div>
+
+            <div className="structured-field-card">
+              <div className="structured-field-header">
+                <label className="structured-field-label" htmlFor="input-purchases-page-warehouse-select">
+                  {lang === 'en' ? 'Destination Warehouse' : 'Kho nhập hàng liên kết'}{' '}<span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
+              </div>
+              <select
+                id="input-purchases-page-warehouse-select"
+                className="ui-select"
+                required
+                value={newWarehouseId}
+                onChange={(e) => setNewWarehouseId(e.target.value ? Number(e.target.value) : '')}
+                style={{ width: '100%', padding: '8px 12px' }}
+              >
+                <option value="">
+                  {warehouses.length > 0
+                    ? (lang === 'en' ? '-- Select Warehouse --' : '-- Chọn kho nhập hàng --')
+                    : (lang === 'en' ? '-- No warehouse available --' : '-- Chưa có kho hàng --')}
+                </option>
+                {warehouses.map((w) => (
+                  <option key={w.warehouseId} value={w.warehouseId}>
+                    {w.warehouseName}{w.address ? ` — ${w.address}` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="structured-field-card">

@@ -69,7 +69,7 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
     notes: '',
   });
   const [submittingUpdate, setSubmittingUpdate] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ supplierName?: string; contactName?: string; phone?: string; email?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ supplierName?: string; contactName?: string; phone?: string; email?: string; address?: string }>({});
 
   // Delete Supplier Modal
   const [deletingSupplier, setDeletingSupplier] = useState<SupplierItem | null>(null);
@@ -124,8 +124,8 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
     setIsCreateOpen(true);
   };
 
-  const getSupplierFieldErrors = (form: { supplierName: string; contactName?: string; phone?: string; email?: string }) => {
-    const errors: { supplierName?: string; contactName?: string; phone?: string; email?: string } = {};
+  const getSupplierFieldErrors = (form: { supplierName: string; contactName?: string; phone?: string; email?: string; address?: string }) => {
+    const errors: { supplierName?: string; contactName?: string; phone?: string; email?: string; address?: string } = {};
     const name = form.supplierName.trim();
     if (!name) {
       errors.supplierName = lang === 'en' ? 'Enter a supplier name.' : 'Vui lòng nhập tên nhà cung cấp.';
@@ -133,31 +133,50 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
       errors.supplierName = lang === 'en' ? 'Supplier name must not contain numbers.' : 'Tên nhà cung cấp không được chứa chữ số.';
     }
     const contact = (form.contactName || '').trim();
-    if (contact && /\d/.test(contact)) {
+    if (!contact) {
+      errors.contactName = lang === 'en' ? 'Enter a contact person name.' : 'Vui lòng nhập tên người đại diện liên hệ.';
+    } else if (/\d/.test(contact)) {
       errors.contactName = lang === 'en' ? 'Contact person name must not contain numbers.' : 'Tên người liên hệ không được chứa chữ số.';
     }
-    const phoneErr = validateVietnamPhone(form.phone || '', lang);
-    if (phoneErr) {
-      errors.phone = phoneErr;
+    const phone = (form.phone || '').trim();
+    if (!phone) {
+      errors.phone = lang === 'en' ? 'Enter a phone number.' : 'Vui lòng nhập số điện thoại nhà cung cấp.';
+    } else {
+      const phoneErr = validateVietnamPhone(phone, lang);
+      if (phoneErr) {
+        errors.phone = phoneErr;
+      }
     }
     const email = (form.email || '').trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       errors.email = lang === 'en' ? 'Please enter a valid email address.' : 'Địa chỉ email không đúng định dạng.';
     }
+    const address = (form.address || '').trim();
+    if (!address) {
+      errors.address = lang === 'en' ? 'Enter the supplier address.' : 'Vui lòng nhập địa chỉ trụ sở / kho hàng.';
+    }
     return errors;
   };
 
-  const validateSingleField = (field: 'supplierName' | 'contactName' | 'phone' | 'email', value: string) => {
+  const validateSingleField = (field: 'supplierName' | 'contactName' | 'phone' | 'email' | 'address', value: string) => {
     const trimmed = value.trim();
     let err: string | undefined;
     if (field === 'supplierName' && trimmed && /\d/.test(trimmed)) {
       err = lang === 'en' ? 'Supplier name must not contain numbers.' : 'Tên nhà cung cấp không được chứa chữ số.';
-    } else if (field === 'contactName' && trimmed && /\d/.test(trimmed)) {
-      err = lang === 'en' ? 'Contact person name must not contain numbers.' : 'Tên người liên hệ không được chứa chữ số.';
+    } else if (field === 'contactName') {
+      if (!trimmed) {
+        err = lang === 'en' ? 'Enter a contact person name.' : 'Vui lòng nhập tên người đại diện liên hệ.';
+      } else if (/\d/.test(trimmed)) {
+        err = lang === 'en' ? 'Contact person name must not contain numbers.' : 'Tên người liên hệ không được chứa chữ số.';
+      }
     } else if (field === 'phone') {
-      err = validateVietnamPhone(value, lang) || undefined;
+      err = !trimmed
+        ? (lang === 'en' ? 'Enter a phone number.' : 'Vui lòng nhập số điện thoại nhà cung cấp.')
+        : (validateVietnamPhone(value, lang) || undefined);
     } else if (field === 'email' && trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
       err = lang === 'en' ? 'Please enter a valid email address.' : 'Địa chỉ email không đúng định dạng.';
+    } else if (field === 'address' && !trimmed) {
+      err = lang === 'en' ? 'Enter the supplier address.' : 'Vui lòng nhập địa chỉ trụ sở / kho hàng.';
     }
     setFieldErrors((prev) => ({ ...prev, [field]: err }));
   };
@@ -618,12 +637,13 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
               <div className="structured-field-card">
                 <div className="structured-field-header">
                 <label className="structured-field-label" htmlFor="suppliers-page-field-2">
-                  {lang === 'en' ? 'Contact Person' : 'Người đại diện liên hệ'}
+                  {lang === 'en' ? 'Contact Person' : 'Người đại diện liên hệ'} <span style={{ color: 'var(--color-danger)' }}>*</span>
                 </label>
-                <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+                <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
               </div>
                 <input id="suppliers-page-field-2" className="ui-input"
                   type="text"
+                  required
                   placeholder={lang === 'en' ? 'Full name...' : 'Họ và tên...'}
                   value={createForm.contactName || ''}
                   onChange={(e) => {
@@ -638,13 +658,14 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
               <div className="structured-field-card">
                 <div className="structured-field-header">
                 <label className="structured-field-label" htmlFor="suppliers-page-field-3">
-                  {lang === 'en' ? 'Phone Number' : 'Số điện thoại'}
+                  {lang === 'en' ? 'Phone Number' : 'Số điện thoại'} <span style={{ color: 'var(--color-danger)' }}>*</span>
                 </label>
-                <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+                <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
               </div>
                 <input id="suppliers-page-field-3" className="ui-input"
                   type="tel"
                   inputMode="tel"
+                  required
                   placeholder="09xx..."
                   value={createForm.phone || ''}
                   onChange={(e) => {
@@ -680,16 +701,22 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
             <div className="structured-field-card">
               <div className="structured-field-header">
                 <label className="structured-field-label" htmlFor="suppliers-page-field-5">
-                {lang === 'en' ? 'Address' : 'Địa chỉ trụ sở / kho hàng'}
+                {lang === 'en' ? 'Address' : 'Địa chỉ trụ sở / kho hàng'} <span style={{ color: 'var(--color-danger)' }}>*</span>
               </label>
-                <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+                <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
               </div>
               <input id="suppliers-page-field-5" className="ui-input"
                 type="text"
+                required
                 placeholder={lang === 'en' ? 'Street, Ward, District, City...' : 'Số nhà, đường, quận/huyện, tỉnh thành...'}
                 value={createForm.address || ''}
-                onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCreateForm({ ...createForm, address: val });
+                  validateSingleField('address', val);
+                }}
               />
+              {fieldErrors.address && <p className="field-error" style={{ color: 'var(--color-danger)', fontSize: 12.5, margin: '4px 0 0' }}>{fieldErrors.address}</p>}
             </div>
 
             <div className="structured-field-card">

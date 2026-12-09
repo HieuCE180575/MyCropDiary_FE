@@ -672,11 +672,12 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
 
             <div className="structured-field-card">
               <div className="structured-field-header">
-              <label className="structured-field-label" htmlFor="expenses-page-control-2">{lang === 'en' ? 'Expense Date' : 'Ngày chi'}</label>
-              <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
+              <label className="structured-field-label" htmlFor="expenses-page-control-2">{lang === 'en' ? 'Expense Date' : 'Ngày chi'} <span style={{ color: 'var(--color-danger)' }}>*</span></label>
+              <span className="structured-field-badge">{lang === 'en' ? 'Required' : 'Bắt buộc'}</span>
             </div>
               <input id="expenses-page-control-2" className="ui-input"
                 type="date"
+                required
                 value={recordForm.expenseDate}
                 onChange={(e) => setRecordForm({ ...recordForm, expenseDate: e.target.value })}
                 style={{ width: '100%', padding: '9px 12px', outline: 'none' }}

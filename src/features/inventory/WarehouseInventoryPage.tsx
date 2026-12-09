@@ -55,7 +55,7 @@ export function WarehouseInventoryPage({ embedded = false }: { embedded?: boolea
   const [loadingWarehouseOverview, setLoadingWarehouseOverview] = useState(false);
   const [warehouseOverviewError, setWarehouseOverviewError] = useState<string | null>(null);
   const [isCreateWarehouseOpen, setIsCreateWarehouseOpen] = useState(false);
-  const [createWarehouseForm, setCreateWarehouseForm] = useState({ warehouseName: '', address: '', imageUrl: '' });
+  const [createWarehouseForm, setCreateWarehouseForm] = useState({ warehouseName: '', warehouseType: 'kho_chung', address: '', imageUrl: '' });
   const [creatingWarehouse, setCreatingWarehouse] = useState(false);
   const [searchWarehouseKeyword, setSearchWarehouseKeyword] = useState('');
 
@@ -159,16 +159,21 @@ export function WarehouseInventoryPage({ embedded = false }: { embedded?: boolea
   const handleCreateWarehouse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFarm?.id) return;
+    if (!createWarehouseForm.warehouseName.trim() || !createWarehouseForm.address.trim() || !createWarehouseForm.warehouseType.trim()) {
+      setFormError(lang === 'en' ? 'Please fill in warehouse name, type, and address.' : 'Vui lòng nhập đầy đủ tên kho, loại kho và địa chỉ.');
+      return;
+    }
 
     setCreatingWarehouse(true);
     try {
       await createWarehouseApi(selectedFarm.id, {
         warehouseName: createWarehouseForm.warehouseName.trim(),
-        address: createWarehouseForm.address.trim() || undefined,
+        warehouseType: createWarehouseForm.warehouseType.trim(),
+        address: createWarehouseForm.address.trim(),
         imageUrl: createWarehouseForm.imageUrl.trim() || undefined,
       });
       setIsCreateWarehouseOpen(false);
-      setCreateWarehouseForm({ warehouseName: '', address: '', imageUrl: '' });
+      setCreateWarehouseForm({ warehouseName: '', warehouseType: 'kho_chung', address: '', imageUrl: '' });
       showToast((message("Warehouse added: \"{value1}\" successfully!", { value1: createWarehouseForm.warehouseName.trim() })));
       void loadWarehouses();
     } catch (err) {
@@ -1365,13 +1370,36 @@ export function WarehouseInventoryPage({ embedded = false }: { embedded?: boolea
                 </div>
                 <div className="structured-field-card">
                   <div className="structured-field-header">
-                    <label htmlFor="inventory-field-1">
-                      {lang === 'en' ? 'Address / Location in Farm' : 'Địa chỉ / Vị trí trong trang trại'}
+                    <label htmlFor="inventory-field-type">
+                      {lang === 'en' ? 'Warehouse Type ' : 'Loại kho hàng '} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
-                    <span className="structured-field-badge">{(lang === 'en' ? "Optional" : "Tùy chọn")}</span>
+                    <span className="structured-field-badge">{(lang === 'en' ? "Required" : "Bắt buộc")}</span>
+                  </div>
+                  <select
+                    id="inventory-field-type"
+                    className="ui-select"
+                    required
+                    value={createWarehouseForm.warehouseType}
+                    onChange={(e) => setCreateWarehouseForm((p) => ({ ...p, warehouseType: e.target.value }))}
+                    style={{ width: '100%', padding: '9px 12px' }}
+                  >
+                    <option value="kho_chung">{lang === 'en' ? 'General Storage (Kho chung)' : 'Kho chung'}</option>
+                    <option value="kho_phan_bon">{lang === 'en' ? 'Fertilizer Storage (Kho phân bón)' : 'Kho phân bón'}</option>
+                    <option value="kho_thuoc_bvtv">{lang === 'en' ? 'Pesticide Storage (Kho thuốc BVTV)' : 'Kho thuốc BVTV'}</option>
+                    <option value="kho_giong">{lang === 'en' ? 'Seed & Nursery Storage (Kho giống)' : 'Kho giống'}</option>
+                    <option value="kho_lanh">{lang === 'en' ? 'Cold Storage (Kho lạnh)' : 'Kho lạnh bảo quản'}</option>
+                  </select>
+                </div>
+                <div className="structured-field-card">
+                  <div className="structured-field-header">
+                    <label htmlFor="inventory-field-2">
+                      {lang === 'en' ? 'Address / Location in Farm ' : 'Địa chỉ / Vị trí trong trang trại '} <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <span className="structured-field-badge">{(lang === 'en' ? "Required" : "Bắt buộc")}</span>
                   </div>
                   <input id="inventory-field-2" className="ui-input"
                     type="text"
+                    required
                     placeholder={lang === 'en' ? 'e.g. High-tech Greenhouse Area #1' : 'VD: Khu nhà kính công nghệ cao số 1, Đà Lạt'}
                     value={createWarehouseForm.address}
                     onChange={(e) => setCreateWarehouseForm((p) => ({ ...p, address: e.target.value }))}

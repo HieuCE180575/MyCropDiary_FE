@@ -71,7 +71,7 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
       const [complaintList, harvestRes] = await Promise.all([
         fetchCustomerComplaintsApi(farmId),
         apiRequest<ApiResponse<{ items?: HarvestOption[]; content?: HarvestOption[] }>>(
-          `/harvest-records?farmId=${farmId}&size=100`,
+          `/harvest-records/farms/${farmId}?size=100`,
         ).catch(() => null),
       ]);
       setLogs(complaintList);

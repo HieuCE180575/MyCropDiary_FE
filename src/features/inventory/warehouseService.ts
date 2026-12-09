@@ -28,6 +28,7 @@ export interface InventoryItemResp {
 
 export interface CreateWarehouseReq {
   warehouseName: string;
+  warehouseType?: string;
   address?: string;
   imageUrl?: string;
 }

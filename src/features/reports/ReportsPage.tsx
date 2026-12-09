@@ -288,15 +288,12 @@ export function ReportsPage({ initialTab = 'reports' }: ReportsPageProps) {
           farmId={selectedFarm.id}
           farmName={selectedFarm.farmName}
           farmAddress={selectedFarm.address}
-          cropSeasonId={
-            selectedSeasonId !== 'ALL'
-              ? Number(selectedSeasonId)
-              : farmReport?.seasonSummaries?.[0]?.cropSeasonId ?? 1
-          }
+          cropSeasonId={selectedSeasonId !== 'ALL' ? Number(selectedSeasonId) : null}
+          seasonIds={farmReport?.seasonSummaries?.map((s) => s.cropSeasonId) ?? []}
           seasonName={
             selectedSeasonId !== 'ALL' && seasonReport
               ? seasonReport.seasonName
-              : farmReport?.seasonSummaries?.[0]?.seasonName ?? 'Vụ mùa canh tác VietGAP'
+              : (lang === 'en' ? 'All Crop Seasons' : 'Tất cả mùa vụ canh tác')
           }
         />
       )}
