@@ -3,6 +3,7 @@ import { Icon } from '../../../shared/components/Icon';
 import { useLanguage } from '../../../shared/i18n/LanguageContext';
 import type { ChecklistResultItemResp } from '../vietgapComplianceService';
 import { isAutoEvaluatedCriterion } from './vietgapCriteriaKnowledge';
+import { getLocalizedCriterionName } from './vietgapCriteriaI18n';
 import {
   getResultStatusShortLabel,
   getRuleLevelKey,
@@ -53,7 +54,7 @@ function ChecklistItemRowInner({
 
       {/* Line 2: Criterion name */}
       <div className="vgw-row-name">
-        {item.ruleName ?? (lang === 'en' ? 'Criterion' : 'Tiêu chí')}
+        {getLocalizedCriterionName(item.ruleCode, item.ruleName, lang)}
       </div>
 
       {/* Line 3: Assessment type + missing evidence warning + status */}

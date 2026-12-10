@@ -8,6 +8,7 @@ import {
   VIETGAP_STANDARD_CATEGORIES,
   VietGapStandardItem,
 } from './vietgapStandardsData';
+import { VIETGAP_CRITERIA_EN, VIETGAP_CATEGORY_DESC_EN } from './workspace/vietgapCriteriaI18n';
 
 export function VietGapStandardsPage() {
   const { lang } = useLanguage();
@@ -206,9 +207,9 @@ export function VietGapStandardsPage() {
               aria-label={lang === 'en' ? 'Filter by priority' : 'Lọc theo mức độ'}
             >
               <option value="ALL">{lang === 'en' ? 'All Priorities' : 'Tất cả mức độ'}</option>
-              <option value="MUST">{lang === 'en' ? 'Bắt buộc (MUST · 23)' : 'Bắt buộc (MUST · 23)'}</option>
-              <option value="MAJOR">{lang === 'en' ? 'Quan trọng (MAJOR · 8)' : 'Quan trọng (MAJOR · 8)'}</option>
-              <option value="RECOMMENDED">{lang === 'en' ? 'Khuyến khích (REC · 2)' : 'Khuyến khích (REC · 2)'}</option>
+              <option value="MUST">{lang === 'en' ? 'Mandatory (MUST · 23)' : 'Bắt buộc (MUST · 23)'}</option>
+              <option value="MAJOR">{lang === 'en' ? 'Major (MAJOR · 8)' : 'Quan trọng (MAJOR · 8)'}</option>
+              <option value="RECOMMENDED">{lang === 'en' ? 'Recommended (REC · 2)' : 'Khuyến khích (REC · 2)'}</option>
             </select>
             <span className="select-arrow" aria-hidden="true">
               <Icon name="chevron" size={16} />
@@ -406,7 +407,7 @@ export function VietGapStandardsPage() {
                           {item.id}
                         </span>
                         <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                          {item.clause}
+                          {lang === 'en' ? item.clause.replace('Điều', 'Clause') : item.clause}
                         </span>
                       </td>
 
@@ -465,7 +466,7 @@ export function VietGapStandardsPage() {
 
                       {/* Minh chứng */}
                       <td style={{ padding: '12px 14px', fontSize: '12px', color: '#334155' }}>
-                        {item.evidenceVi}
+                        {lang === 'en' ? (VIETGAP_CRITERIA_EN[item.id]?.evidenceRequired ?? item.evidenceVi) : item.evidenceVi}
                       </td>
                     </tr>
                   );
@@ -501,7 +502,7 @@ export function VietGapStandardsPage() {
                         {lang === 'en' ? group.nameEn : group.nameVi}
                       </h3>
                       <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748b' }}>
-                        {group.descriptionVi}
+                        {lang === 'en' ? (VIETGAP_CATEGORY_DESC_EN[group.code] ?? group.descriptionVi) : group.descriptionVi}
                       </p>
                     </div>
                   </div>
@@ -539,7 +540,7 @@ export function VietGapStandardsPage() {
                               {crit.id}
                             </span>
                             <span style={{ fontSize: '12px', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: '4px', fontWeight: 500 }}>
-                              {crit.clause}
+                              {lang === 'en' ? crit.clause.replace('Điều', 'Clause') : crit.clause}
                             </span>
                           </div>
 
@@ -556,7 +557,11 @@ export function VietGapStandardsPage() {
                                 border: `1px solid ${isMust ? '#fecaca' : isMajor ? '#fde68a' : '#bfdbfe'}`,
                               }}
                             >
-                              {isMust ? 'BẮT BUỘC (MUST · 100%)' : isMajor ? 'QUAN TRỌNG (MAJOR · ≥90%)' : 'KHUYẾN KHÍCH (REC)'}
+                              {isMust
+                                ? (lang === 'en' ? 'MANDATORY (MUST · 100%)' : 'BẮT BUỘC (MUST · 100%)')
+                                : isMajor
+                                  ? (lang === 'en' ? 'MAJOR (≥90%)' : 'QUAN TRỌNG (MAJOR · ≥90%)')
+                                  : (lang === 'en' ? 'RECOMMENDED (REC)' : 'KHUYẾN KHÍCH (REC)')}
                             </span>
 
                             {/* Evaluation Method Badge */}
@@ -572,7 +577,7 @@ export function VietGapStandardsPage() {
                               }}
                             >
                               {crit.evalMethod === 'AUTO'
-                                ? (lang === 'en' ? '⚡ Auto-Verified CSDL' : '⚡ Tự đối soát CSDL')
+                                ? (lang === 'en' ? '⚡ Auto-Verified DB' : '⚡ Tự đối soát CSDL')
                                 : (lang === 'en' ? '📷 Field Photo Required' : '📷 Ảnh hiện trường bắt buộc')}
                             </span>
                           </div>
@@ -597,7 +602,7 @@ export function VietGapStandardsPage() {
                               <span>{lang === 'en' ? 'Practical Checkpoints:' : 'Nội dung kiểm tra thực tế:'}</span>
                             </strong>
                             <ul style={{ margin: 0, paddingLeft: '18px', lineHeight: 1.5 }}>
-                              {crit.checkpointsVi.map((cp, idx) => (
+                              {(lang === 'en' ? (VIETGAP_CRITERIA_EN[crit.id]?.checkpoints ?? crit.checkpointsVi) : crit.checkpointsVi).map((cp, idx) => (
                                 <li key={idx} style={{ marginBottom: '3px' }}>{cp}</li>
                               ))}
                             </ul>
@@ -610,7 +615,7 @@ export function VietGapStandardsPage() {
                               <span>{lang === 'en' ? 'Mandatory Stored Evidence:' : 'Minh chứng lưu trữ bắt buộc:'}</span>
                             </strong>
                             <div style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', color: '#1e293b', lineHeight: 1.45 }}>
-                              {crit.evidenceVi}
+                              {lang === 'en' ? (VIETGAP_CRITERIA_EN[crit.id]?.evidenceRequired ?? crit.evidenceVi) : crit.evidenceVi}
                             </div>
                           </div>
                         </div>

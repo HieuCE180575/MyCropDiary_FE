@@ -18,6 +18,7 @@ import {
   recordEquipmentMaintenanceApi,
   deleteEquipmentMaintenanceApi,
 } from './vietgapRecordsService';
+import { getFarmStaffList, getFarmWorkersApi } from '../staff/staffService';
 
 export type EquipmentMaintenanceLog = EquipmentMaintenanceResp;
 
@@ -47,7 +48,37 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
   const [rinseWaterHandling, setRinseWaterHandling] = useState<'holding_tank' | 'diluted_field' | 'special_pit'>('holding_tank');
   const [isSafeForUse, setIsSafeForUse] = useState(true);
   const [performerName, setPerformerName] = useState('');
+  const [performerCustomMode, setPerformerCustomMode] = useState(false);
+  const [personnelOptions, setPersonnelOptions] = useState<{ name: string; label: string }[]>([]);
   const [logNotes, setLogNotes] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getFarmStaffList(farmId).catch(() => []),
+      getFarmWorkersApi(farmId).catch(() => []),
+    ]).then(([staffList, workerList]) => {
+      if (cancelled) return;
+      const seen = new Set<string>();
+      const merged: { name: string; label: string }[] = [];
+      for (const s of staffList) {
+        const name = (s.fullName || '').trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          merged.push({ name, label: `${name} (${s.farmRole?.toUpperCase() === 'OWNER' ? 'Owner' : 'Staff'})` });
+        }
+      }
+      for (const w of workerList) {
+        const name = (w.fullName || '').trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          merged.push({ name, label: `${name} (${w.workerCode})` });
+        }
+      }
+      setPersonnelOptions(merged);
+    });
+    return () => { cancelled = true; };
+  }, [farmId]);
 
   // Equipment catalog modal state (Owner-only CUD)
   const [isEquipModalOpen, setIsEquipModalOpen] = useState(false);
@@ -594,9 +625,9 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={actionType}
               onChange={(e) => setActionType(e.target.value as typeof actionType)}
             >
-              <option value="rinse_cleaning">Súc rửa vệ sinh bình phun thuốc</option>
-              <option value="calibration">Hiệu chuẩn cân / Bút đo pH, EC</option>
-              <option value="maintenance_repair">Bảo dưỡng định kỳ / Sửa chữa</option>
+              <option value="rinse_cleaning">{lang === 'en' ? 'Sprayer rinse / cleaning' : 'Súc rửa vệ sinh bình phun thuốc'}</option>
+              <option value="calibration">{lang === 'en' ? 'Scale / pH & EC meter calibration' : 'Hiệu chuẩn cân / Bút đo pH, EC'}</option>
+              <option value="maintenance_repair">{lang === 'en' ? 'Routine maintenance / repair' : 'Bảo dưỡng định kỳ / Sửa chữa'}</option>
             </select>
           </label>
 
@@ -650,9 +681,9 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={rinseWaterHandling}
               onChange={(e) => setRinseWaterHandling(e.target.value as typeof rinseWaterHandling)}
             >
-              <option value="holding_tank">Đổ vào bể chứa quy định</option>
-              <option value="diluted_field">Pha loãng phun lại trên ruộng</option>
-              <option value="special_pit">Hố xử lý chuyên dụng</option>
+              <option value="holding_tank">{lang === 'en' ? 'Discharged into designated holding tank' : 'Đổ vào bể chứa quy định'}</option>
+              <option value="diluted_field">{lang === 'en' ? 'Diluted and re-sprayed on field' : 'Pha loãng phun lại trên ruộng'}</option>
+              <option value="special_pit">{lang === 'en' ? 'Specialized treatment pit' : 'Hố xử lý chuyên dụng'}</option>
             </select>
           </label>
 
@@ -663,29 +694,58 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
               value={isSafeForUse ? 'true' : 'false'}
               onChange={(e) => setIsSafeForUse(e.target.value === 'true')}
             >
-              <option value="true">Đạt chuẩn an toàn / Sẵn sàng sử dụng</option>
-              <option value="false">Chưa đạt / Cần kiểm tra khắc phục</option>
+              <option value="true">{lang === 'en' ? 'Safe & ready for use' : 'Đạt chuẩn an toàn / Sẵn sàng sử dụng'}</option>
+              <option value="false">{lang === 'en' ? 'Unsafe / Requires follow-up repair' : 'Chưa đạt / Cần kiểm tra khắc phục'}</option>
             </select>
           </label>
 
-          <label className="structured-field-card">
-            <span>{lang === 'en' ? 'Technician / Performer *' : 'Người thực hiện *'}</span>
-            <input
-              className="ui-input"
-              type="text"
-              required
-              placeholder="VD: Nguyễn Văn Minh"
-              value={performerName}
-              onChange={(e) => setPerformerName(e.target.value)}
-            />
-          </label>
+          <div className="structured-field-card">
+            <label htmlFor="equip-performer-select" className="structured-field-label">
+              {lang === 'en' ? 'Technician / Performer *' : 'Người thực hiện *'}
+            </label>
+            <select
+              id="equip-performer-select"
+              className="ui-select"
+              value={
+                performerCustomMode
+                  ? '__CUSTOM__'
+                  : (personnelOptions.find((p) => p.name.toLowerCase() === performerName.trim().toLowerCase())?.name ?? (performerName ? '__CUSTOM__' : ''))
+              }
+              onChange={(e) => {
+                if (e.target.value === '__CUSTOM__') {
+                  setPerformerCustomMode(true);
+                  setPerformerName('');
+                } else {
+                  setPerformerCustomMode(false);
+                  setPerformerName(e.target.value);
+                }
+              }}
+            >
+              <option value="">{lang === 'en' ? '-- Select staff / worker --' : '-- Chọn nhân viên / công nhân --'}</option>
+              {personnelOptions.map((p) => (
+                <option key={p.name} value={p.name}>{p.label}</option>
+              ))}
+              <option value="__CUSTOM__">{lang === 'en' ? '+ Enter another name...' : '+ Nhập tên khác...'}</option>
+            </select>
+            {(performerCustomMode || personnelOptions.length === 0 || (performerName && !personnelOptions.some((p) => p.name.toLowerCase() === performerName.trim().toLowerCase()))) && (
+              <input
+                className="ui-input"
+                type="text"
+                required
+                style={{ marginTop: '8px' }}
+                placeholder={lang === 'en' ? 'e.g. Nguyen Van Minh' : 'VD: Nguyễn Văn Minh'}
+                value={performerName}
+                onChange={(e) => setPerformerName(e.target.value)}
+              />
+            )}
+          </div>
 
           <label className="structured-field-card">
             <span>{lang === 'en' ? 'Details / Calibration Result' : 'Nội dung chi tiết / Kết quả kiểm chuẩn'}</span>
             <textarea
               className="ui-input"
               rows={3}
-              placeholder="Ghi rõ quá trình súc rửa 3 lần bằng nước sạch, kiểm tra đầu béc phun, sai số cân sau hiệu chuẩn..."
+              placeholder={lang === 'en' ? 'Describe triple-rinsing, nozzle inspection, or calibration tolerance...' : 'Ghi rõ quá trình súc rửa 3 lần bằng nước sạch, kiểm tra đầu béc phun, sai số cân sau hiệu chuẩn...'}
               value={logNotes}
               onChange={(e) => setLogNotes(e.target.value)}
             />

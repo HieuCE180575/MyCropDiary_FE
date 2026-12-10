@@ -13,6 +13,7 @@ import {
   updateHazardousWasteApi,
   deleteHazardousWasteApi,
 } from './vietgapRecordsService';
+import { getFarmStaffList, getFarmWorkersApi } from '../staff/staffService';
 
 export type HazardousWasteLog = HazardousWasteResp;
 
@@ -35,7 +36,37 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
   const [contractorName, setContractorName] = useState('');
   const [handoverReceiptNo, setHandoverReceiptNo] = useState('');
   const [collectorName, setCollectorName] = useState('');
+  const [collectorCustomMode, setCollectorCustomMode] = useState(false);
+  const [personnelOptions, setPersonnelOptions] = useState<{ name: string; label: string }[]>([]);
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getFarmStaffList(farmId).catch(() => []),
+      getFarmWorkersApi(farmId).catch(() => []),
+    ]).then(([staffList, workerList]) => {
+      if (cancelled) return;
+      const seen = new Set<string>();
+      const merged: { name: string; label: string }[] = [];
+      for (const s of staffList) {
+        const name = (s.fullName || '').trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          merged.push({ name, label: `${name} (${s.farmRole?.toUpperCase() === 'OWNER' ? 'Owner' : 'Staff'})` });
+        }
+      }
+      for (const w of workerList) {
+        const name = (w.fullName || '').trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          merged.push({ name, label: `${name} (${w.workerCode})` });
+        }
+      }
+      setPersonnelOptions(merged);
+    });
+    return () => { cancelled = true; };
+  }, [farmId]);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -303,10 +334,10 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
               value={wasteType}
               onChange={(e) => setWasteType(e.target.value as typeof wasteType)}
             >
-              <option value="pesticide_bottle">Vỏ chai/lọ thuốc BVTV</option>
-              <option value="fertilizer_pack">Bao bì phân bón hóa học</option>
-              <option value="medical">Rác thải y tế / kiểm nghiệm</option>
-              <option value="other">Rác thải nguy hại khác</option>
+              <option value="pesticide_bottle">{lang === 'en' ? 'Pesticide bottles / containers' : 'Vỏ chai/lọ thuốc BVTV'}</option>
+              <option value="fertilizer_pack">{lang === 'en' ? 'Chemical fertilizer packaging' : 'Bao bì phân bón hóa học'}</option>
+              <option value="medical">{lang === 'en' ? 'Medical / lab testing waste' : 'Rác thải y tế / kiểm nghiệm'}</option>
+              <option value="other">{lang === 'en' ? 'Other hazardous waste' : 'Rác thải nguy hại khác'}</option>
             </select>
           </label>
 
@@ -341,9 +372,9 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
               value={disposalMethod}
               onChange={(e) => setDisposalMethod(e.target.value as typeof disposalMethod)}
             >
-              <option value="store_holding">Lưu trữ bể chứa bê tông kín có khóa nắp (Quy chuẩn VietGAP)</option>
-              <option value="transfer_contractor">Đã bàn giao đơn vị dịch vụ xử lý chất thải độc hại</option>
-              <option value="incinerate_farm">Xử lý tại trang trại theo quy định</option>
+              <option value="store_holding">{lang === 'en' ? 'Stored in locked concrete holding tank (VietGAP)' : 'Lưu trữ bể chứa bê tông kín có khóa nắp (Quy chuẩn VietGAP)'}</option>
+              <option value="transfer_contractor">{lang === 'en' ? 'Handed over to licensed hazardous waste contractor' : 'Đã bàn giao đơn vị dịch vụ xử lý chất thải độc hại'}</option>
+              <option value="incinerate_farm">{lang === 'en' ? 'Processed on-farm per regulations' : 'Xử lý tại trang trại theo quy định'}</option>
             </select>
           </label>
 
@@ -355,7 +386,7 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
                   className="ui-input"
                   type="text"
                   required
-                  placeholder="VD: Cty Môi trường Đô thị..."
+                  placeholder={lang === 'en' ? 'e.g. Can Tho Urban Environment Co.' : 'VD: Cty Môi trường Đô thị...'}
                   value={contractorName}
                   onChange={(e) => setContractorName(e.target.value)}
                 />
@@ -367,7 +398,7 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
                   className="ui-input"
                   type="text"
                   required
-                  placeholder="VD: BB-BG-2026/01"
+                  placeholder={lang === 'en' ? 'e.g. BB-BG-2026/01' : 'VD: BB-BG-2026/01'}
                   value={handoverReceiptNo}
                   onChange={(e) => setHandoverReceiptNo(e.target.value)}
                 />
@@ -375,24 +406,53 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
             </>
           )}
 
-          <label className="structured-field-card">
-            <span>{lang === 'en' ? 'Collector / Technical staff *' : 'Người thực hiện / Ghi chép *'}</span>
-            <input
-              className="ui-input"
-              type="text"
-              required
-              placeholder="VD: Nguyễn Văn Minh"
-              value={collectorName}
-              onChange={(e) => setCollectorName(e.target.value)}
-            />
-          </label>
+          <div className="structured-field-card">
+            <label htmlFor="waste-collector-select" className="structured-field-label">
+              {lang === 'en' ? 'Collector / Technical staff *' : 'Người thực hiện / Ghi chép *'}
+            </label>
+            <select
+              id="waste-collector-select"
+              className="ui-select"
+              value={
+                collectorCustomMode
+                  ? '__CUSTOM__'
+                  : (personnelOptions.find((p) => p.name.toLowerCase() === collectorName.trim().toLowerCase())?.name ?? (collectorName ? '__CUSTOM__' : ''))
+              }
+              onChange={(e) => {
+                if (e.target.value === '__CUSTOM__') {
+                  setCollectorCustomMode(true);
+                  setCollectorName('');
+                } else {
+                  setCollectorCustomMode(false);
+                  setCollectorName(e.target.value);
+                }
+              }}
+            >
+              <option value="">{lang === 'en' ? '-- Select staff / worker --' : '-- Chọn nhân viên / công nhân --'}</option>
+              {personnelOptions.map((p) => (
+                <option key={p.name} value={p.name}>{p.label}</option>
+              ))}
+              <option value="__CUSTOM__">{lang === 'en' ? '+ Enter another name...' : '+ Nhập tên khác...'}</option>
+            </select>
+            {(collectorCustomMode || personnelOptions.length === 0 || (collectorName && !personnelOptions.some((p) => p.name.toLowerCase() === collectorName.trim().toLowerCase()))) && (
+              <input
+                className="ui-input"
+                type="text"
+                required
+                style={{ marginTop: '8px' }}
+                placeholder={lang === 'en' ? 'e.g. Nguyen Van Minh' : 'VD: Nguyễn Văn Minh'}
+                value={collectorName}
+                onChange={(e) => setCollectorName(e.target.value)}
+              />
+            )}
+          </div>
 
           <label className="structured-field-card">
             <span>{lang === 'en' ? 'Notes / Source location' : 'Ghi chú / Khu vực phát sinh & Quy trình súc rửa'}</span>
             <textarea
               className="ui-input"
               rows={3}
-              placeholder="VD: Lô A1 - Đã súc rửa 3 lần theo quy định VietGAP và lưu vào bể chứa..."
+              placeholder={lang === 'en' ? 'e.g. Block A1 - Triple-rinsed per VietGAP and stored in holding tank...' : 'VD: Lô A1 - Đã súc rửa 3 lần theo quy định VietGAP và lưu vào bể chứa...'}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />

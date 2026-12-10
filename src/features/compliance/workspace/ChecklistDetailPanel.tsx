@@ -6,10 +6,12 @@ import type {
   ChecklistResultItemResp,
   UpdateChecklistItemPayload,
 } from '../vietgapComplianceService';
+import { isAutoEvaluatedCriterion } from './vietgapCriteriaKnowledge';
 import {
-  VIETGAP_CRITERIA_KNOWLEDGE,
-  isAutoEvaluatedCriterion,
-} from './vietgapCriteriaKnowledge';
+  getLocalizedCriterionKnowledge,
+  getLocalizedCriterionName,
+  localizeChecklistNote,
+} from './vietgapCriteriaI18n';
 import {
   getCategoryDisplayName,
   getResultStatusLabel,
@@ -86,7 +88,8 @@ export function ChecklistDetailPanel({
     );
   }
 
-  const knowledge = item.ruleCode ? VIETGAP_CRITERIA_KNOWLEDGE[item.ruleCode] : undefined;
+  const knowledge = getLocalizedCriterionKnowledge(item.ruleCode, lang);
+  const displayRuleName = getLocalizedCriterionName(item.ruleCode, item.ruleName, lang);
   const isAuto = isAutoEvaluatedCriterion(item.ruleCode) || Boolean(item.isAutoEvaluated);
   const levelKey = getRuleLevelKey(item.ruleLevel);
   const statusKey =
@@ -266,7 +269,7 @@ export function ChecklistDetailPanel({
           </div>
 
           <h3 className="vgw-inspector-title">
-            {item.ruleName ?? (lang === 'en' ? 'Criterion' : 'Tiêu chí')}
+            {displayRuleName}
           </h3>
 
           <div className="vgw-inspector-submeta">
@@ -370,7 +373,7 @@ export function ChecklistDetailPanel({
                 <span>{getResultStatusLabel(item.resultStatus, lang)}</span>
               </div>
               {item.notes ? (
-                <p style={{ margin: 0 }}>{item.notes}</p>
+                <p style={{ margin: 0 }}>{localizeChecklistNote(item.notes, lang)}</p>
               ) : (
                 <p style={{ margin: 0 }}>
                   {lang === 'en'
@@ -681,7 +684,7 @@ export function ChecklistDetailPanel({
                   {knowledge?.tcvnClause && (
                     <span className="vgw-chip vgw-chip--emerald">{knowledge.tcvnClause}</span>
                   )}
-                  <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{item.ruleName}</strong>
+                  <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{displayRuleName}</strong>
                 </div>
                 {knowledge?.evidenceRequired && (
                   <span style={{ fontSize: '12px', color: '#64748b' }}>
@@ -713,7 +716,7 @@ export function ChecklistDetailPanel({
                 {item.notes ? (
                   <span>
                     <strong>{lang === 'en' ? 'Notes: ' : 'Ghi chú: '}</strong>
-                    {item.notes}
+                    {localizeChecklistNote(item.notes, lang)}
                   </span>
                 ) : (
                   <span>

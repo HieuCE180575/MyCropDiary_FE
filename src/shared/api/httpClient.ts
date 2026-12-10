@@ -1,6 +1,7 @@
 import {
   clearAccessToken, getAccessToken, getRefreshToken, getSessionVersion, updateSessionTokens,
 } from '../../features/auth/authStorage';
+import { localizeApiError, localizedHttpFallback } from './apiErrorLocalizer';
 import axios, { AxiosHeaders, type AxiosRequestConfig, type AxiosResponse, type RawAxiosHeaders } from 'axios';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
@@ -18,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-const sessionExpired = () => new ApiError(401, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+const sessionExpired = () => new ApiError(401, localizedHttpFallback('session_expired'));
 let pendingRefresh: { version: number; promise: Promise<void> } | null = null;
 
 function tokenExpired(token: string): boolean {
@@ -96,7 +97,7 @@ async function sendRequest<T>(path: string, options: ApiRequestOptions, retried:
     });
   } catch (error) {
     if (init.signal?.aborted || axios.isCancel(error)) throw error;
-    throw new ApiError(0, 'Không kết nối được máy chủ. Hãy kiểm tra backend và kết nối mạng.');
+    throw new ApiError(0, localizedHttpFallback('network'));
   }
 
   if (response.status === 401 && managedAuth && token) {
@@ -111,14 +112,16 @@ async function sendRequest<T>(path: string, options: ApiRequestOptions, retried:
   const responseOk = response.status >= 200 && response.status < 300;
   let data: unknown;
   try { data = response.data ? JSON.parse(response.data) : undefined; } catch {
-    if (responseOk) throw new ApiError(response.status, 'Máy chủ trả về dữ liệu không hợp lệ.');
+    if (responseOk) throw new ApiError(response.status, localizedHttpFallback('invalid_json'));
   }
   if (!responseOk) {
     const serverMessage = data && typeof data === 'object' && 'message' in data && typeof data.message === 'string' ? data.message : undefined;
-    const message = serverMessage || (response.status === 401 ? 'Email hoặc mật khẩu không đúng, hoặc phiên đăng nhập đã hết hạn.'
-      : response.status === 403 ? 'Bạn không có quyền truy cập dữ liệu này.'
-      : response.status >= 500 ? 'Máy chủ gặp lỗi. Vui lòng thử lại sau.'
-      : `Yêu cầu không thành công (${response.status}).`);
+    const message = serverMessage
+      ? localizeApiError(serverMessage, response.status)
+      : (response.status === 401 ? localizedHttpFallback('401')
+        : response.status === 403 ? localizedHttpFallback('403')
+        : response.status >= 500 ? localizedHttpFallback('5xx')
+        : localizedHttpFallback('status', response.status));
     throw new ApiError(response.status, message);
   }
 

@@ -379,147 +379,126 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
 
       {/* Modal 1: Create Complaint (Staff + Owner) */}
       <Modal
+        structured
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title={lang === 'en' ? 'Log Customer Complaint' : 'Ghi nhận khiếu nại khách hàng mới'}
-        style={{ maxWidth: '640px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleCreateComplaint(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Date received' : 'Ngày tiếp nhận'} *
-              </label>
-              <input
-                className="ui-input"
-                type="date"
-                required
-                value={receivedDate}
-                onChange={(e) => setReceivedDate(e.target.value)}
-              />
-            </div>
+        <form onSubmit={(e) => void handleCreateComplaint(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Date received *' : 'Ngày tiếp nhận *'}</span>
+            <input
+              className="ui-input"
+              type="date"
+              required
+              value={receivedDate}
+              onChange={(e) => setReceivedDate(e.target.value)}
+            />
+          </label>
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Linked Harvest Lot (optional)' : 'Liên kết lô thu hoạch (khuyến nghị)'}
-              </label>
-              <select
-                className="ui-select"
-                value={selectedHarvestId}
-                onChange={(e) => {
-                  const idVal = e.target.value ? Number(e.target.value) : '';
-                  setSelectedHarvestId(idVal);
-                  const found = harvestOptions.find((h) => h.harvestRecordId === idVal);
-                  if (found?.harvestLotCode) setLotCode(found.harvestLotCode);
-                }}
-              >
-                <option value="">{lang === 'en' ? '-- Enter lot code manually --' : '-- Nhập mã lô thủ công --'}</option>
-                {harvestOptions.map((h) => (
-                  <option key={h.harvestRecordId} value={h.harvestRecordId}>
-                    {h.harvestLotCode || `LOT-${h.harvestRecordId}`} ({h.quantity ?? 0} {h.unit || 'kg'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Linked Harvest Lot (optional)' : 'Liên kết lô thu hoạch (khuyến nghị)'}</span>
+            <select
+              className="ui-select"
+              value={selectedHarvestId}
+              onChange={(e) => {
+                const idVal = e.target.value ? Number(e.target.value) : '';
+                setSelectedHarvestId(idVal);
+                const found = harvestOptions.find((h) => h.harvestRecordId === idVal);
+                if (found?.harvestLotCode) setLotCode(found.harvestLotCode);
+              }}
+            >
+              <option value="">{lang === 'en' ? '-- Enter lot code manually --' : '-- Nhập mã lô thủ công --'}</option>
+              {harvestOptions.map((h) => (
+                <option key={h.harvestRecordId} value={h.harvestRecordId}>
+                  {h.harvestLotCode || `LOT-${h.harvestRecordId}`} ({h.quantity ?? 0} {h.unit || 'kg'})
+                </option>
+              ))}
+            </select>
+          </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Traceability Lot Code' : 'Mã lô sản phẩm'}
-              </label>
-              <input
-                className="ui-input"
-                type="text"
-                placeholder="VD: LOT-2026-01"
-                value={lotCode}
-                onChange={(e) => setLotCode(e.target.value)}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Issue Type' : 'Phân loại phản ánh'} *
-              </label>
-              <select
-                className="ui-select"
-                value={issueType}
-                onChange={(e) => setIssueType(e.target.value as typeof issueType)}
-              >
-                <option value="quality_defect">Lỗi chất lượng nông sản</option>
-                <option value="chemical_residue_suspect">Nghi ngờ dư lượng thuốc BVTV</option>
-                <option value="packaging_damage">Lỗi bao bì / Tem truy xuất QR</option>
-                <option value="other">Phản ánh khác</option>
-              </select>
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Traceability Lot Code' : 'Mã lô sản phẩm'}</span>
+            <input
+              className="ui-input"
+              type="text"
+              placeholder={lang === 'en' ? 'e.g. LOT-2026-01' : 'VD: LOT-2026-01'}
+              value={lotCode}
+              onChange={(e) => setLotCode(e.target.value)}
+            />
+          </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Customer / Buyer name' : 'Tên khách hàng / Đơn vị mua'} *
-              </label>
-              <input
-                className="ui-input"
-                type="text"
-                required
-                placeholder="VD: Siêu thị Co.opmart, Đại lý nông sản..."
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-              />
-            </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Issue Type *' : 'Phân loại phản ánh *'}</span>
+            <select
+              className="ui-select"
+              value={issueType}
+              onChange={(e) => setIssueType(e.target.value as typeof issueType)}
+            >
+              <option value="quality_defect">{lang === 'en' ? 'Produce quality defect' : 'Lỗi chất lượng nông sản'}</option>
+              <option value="chemical_residue_suspect">{lang === 'en' ? 'Suspected pesticide residue' : 'Nghi ngờ dư lượng thuốc BVTV'}</option>
+              <option value="packaging_damage">{lang === 'en' ? 'Packaging / QR label damage' : 'Lỗi bao bì / Tem truy xuất QR'}</option>
+              <option value="other">{lang === 'en' ? 'Other feedback' : 'Phản ánh khác'}</option>
+            </select>
+          </label>
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Contact phone' : 'Số điện thoại'}
-              </label>
-              <input
-                className="ui-input"
-                type="tel"
-                inputMode="tel"
-                placeholder="09xx..."
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-              />
-              {(() => {
-                const phoneErr = validateVietnamPhone(customerPhone, lang);
-                return phoneErr ? (
-                  <p className="field-error" style={{ color: 'var(--color-danger)', fontSize: 12.5, margin: '4px 0 0' }}>{phoneErr}</p>
-                ) : null;
-              })()}
-            </div>
-          </div>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Customer / Buyer name *' : 'Tên khách hàng / Đơn vị mua *'}</span>
+            <input
+              className="ui-input"
+              type="text"
+              required
+              placeholder={lang === 'en' ? 'e.g. Co.opmart Can Tho, FreshMart...' : 'VD: Siêu thị Co.opmart, Đại lý nông sản...'}
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+            />
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Severity' : 'Mức độ nghiêm trọng'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Contact phone' : 'Số điện thoại'}</span>
+            <input
+              className="ui-input"
+              type="tel"
+              inputMode="tel"
+              placeholder="09xx..."
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+            />
+            {(() => {
+              const phoneErr = validateVietnamPhone(customerPhone, lang);
+              return phoneErr ? (
+                <p className="field-error" style={{ color: 'var(--color-danger)', fontSize: 12.5, margin: '4px 0 0' }}>{phoneErr}</p>
+              ) : null;
+            })()}
+          </label>
+
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Severity *' : 'Mức độ nghiêm trọng *'}</span>
             <select
               className="ui-select"
               value={severity}
               onChange={(e) => setSeverity(e.target.value as typeof severity)}
             >
-              <option value="low">Thấp (Phản ánh nhẹ / bao bì)</option>
-              <option value="medium">Trung bình (Chất lượng sản phẩm)</option>
-              <option value="critical">Nghiêm trọng (Nghi ngờ ATTP / Dư lượng)</option>
+              <option value="low">{lang === 'en' ? 'Low (Minor / Packaging issue)' : 'Thấp (Phản ánh nhẹ / bao bì)'}</option>
+              <option value="medium">{lang === 'en' ? 'Medium (Product quality)' : 'Trung bình (Chất lượng sản phẩm)'}</option>
+              <option value="critical">{lang === 'en' ? 'Critical (Food safety / Residue suspect)' : 'Nghiêm trọng (Nghi ngờ ATTP / Dư lượng)'}</option>
             </select>
-          </div>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Complaint Description' : 'Nội dung phản ánh chi tiết'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Complaint Description *' : 'Nội dung phản ánh chi tiết *'}</span>
             <textarea
               className="ui-input"
               rows={3}
               required
-              placeholder="Mô tả chi tiết phản ánh của khách hàng..."
+              placeholder={lang === 'en' ? 'Describe the customer complaint in detail...' : 'Mô tả chi tiết phản ánh của khách hàng...'}
               value={issueDescription}
               onChange={(e) => setIssueDescription(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <Button variant="secondary" type="button" onClick={() => setIsCreateOpen(false)} disabled={savingCreate}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setIsCreateOpen(false)} disabled={savingCreate}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={savingCreate}>
@@ -531,49 +510,45 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
 
       {/* Modal 2: UC-48.4 Resolve Complaint (Owner-only) */}
       <Modal
+        structured
         open={Boolean(resolveTarget)}
         onClose={() => setResolveTarget(null)}
         title={lang === 'en' ? 'Resolve Customer Complaint' : 'Giải quyết khiếu nại khách hàng'}
-        style={{ maxWidth: '560px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleResolveSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form onSubmit={(e) => void handleResolveSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {resolveTarget && (
-            <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#f8fafc', fontSize: '13px' }}>
-              <strong>{resolveTarget.customerName}</strong> — Mã lô: <strong>{resolveTarget.lotCode || 'N/A'}</strong>
+            <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '13px' }}>
+              <strong>{resolveTarget.customerName}</strong> — {lang === 'en' ? 'Lot:' : 'Mã lô:'} <strong>{resolveTarget.lotCode || 'N/A'}</strong>
               <div style={{ color: '#475569', marginTop: '4px' }}>{resolveTarget.issueDescription}</div>
             </div>
           )}
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Resolution Status' : 'Trạng thái xử lý'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Resolution Status *' : 'Trạng thái xử lý *'}</span>
             <select
               className="ui-select"
               value={resolveStatus}
               onChange={(e) => setResolveStatus(e.target.value as typeof resolveStatus)}
             >
-              <option value="investigating">Đang điều tra nguyên nhân (investigating)</option>
-              <option value="resolved">Đã giải quyết xong (resolved)</option>
+              <option value="investigating">{lang === 'en' ? 'Investigating root cause' : 'Đang điều tra nguyên nhân'}</option>
+              <option value="resolved">{lang === 'en' ? 'Resolved' : 'Đã giải quyết xong'}</option>
             </select>
-          </div>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Corrective Action & Resolution Notes' : 'Biện pháp khắc phục & Kết quả xử lý'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Corrective Action & Resolution Notes *' : 'Biện pháp khắc phục & Kết quả xử lý *'}</span>
             <textarea
               className="ui-input"
               rows={3}
               required
-              placeholder="Ghi rõ biện pháp khắc phục, bồi hoàn hoặc đổi trả cho khách hàng..."
+              placeholder={lang === 'en' ? 'Describe corrective actions, replacement, or refund provided...' : 'Ghi rõ biện pháp khắc phục, bồi hoàn hoặc đổi trả cho khách hàng...'}
               value={resolveNotes}
               onChange={(e) => setResolveNotes(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <Button variant="secondary" type="button" onClick={() => setResolveTarget(null)} disabled={savingResolve}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setResolveTarget(null)} disabled={savingResolve}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={savingResolve}>
@@ -585,27 +560,27 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
 
       {/* Modal 3: UC-48.5 Record Product Recall (Owner-only, BR-100) */}
       <Modal
+        structured
         open={Boolean(recallTarget)}
         onClose={() => setRecallTarget(null)}
         title={lang === 'en' ? 'Record Product Recall' : 'Ghi nhận thu hồi lô sản phẩm'}
-        style={{ maxWidth: '560px', width: '95vw' }}
       >
-        <form onSubmit={(e) => void handleRecallSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form onSubmit={(e) => void handleRecallSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {recallTarget && (
             <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '13px' }}>
-              <strong>{recallTarget.customerName}</strong> — Mã lô: <strong>{recallTarget.lotCode || 'N/A'}</strong>
+              <strong>{recallTarget.customerName}</strong> — {lang === 'en' ? 'Lot:' : 'Mã lô:'} <strong>{recallTarget.lotCode || 'N/A'}</strong>
               {recallTarget.harvestedQuantity != null && (
                 <div style={{ color: '#b91c1c', fontWeight: 600, marginTop: '4px' }}>
-                  Lưu ý: Khối lượng thu hồi không được vượt quá sản lượng lô ({formatNumber(recallTarget.harvestedQuantity, lang)} {recallTarget.harvestedUnit || 'kg'}).
+                  {lang === 'en'
+                    ? `Note: Recalled quantity cannot exceed harvest yield (${formatNumber(recallTarget.harvestedQuantity, lang)} ${recallTarget.harvestedUnit || 'kg'}).`
+                    : `Lưu ý: Khối lượng thu hồi không được vượt quá sản lượng lô (${formatNumber(recallTarget.harvestedQuantity, lang)} ${recallTarget.harvestedUnit || 'kg'}).`}
                 </div>
               )}
             </div>
           )}
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Recalled Quantity' : `Khối lượng thu hồi (${recallTarget?.harvestedUnit || 'kg'})`} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? `Recalled Quantity (${recallTarget?.harvestedUnit || 'kg'}) *` : `Khối lượng thu hồi (${recallTarget?.harvestedUnit || 'kg'}) *`}</span>
             <input
               className="ui-input"
               type="number"
@@ -613,28 +588,26 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
               max={recallTarget?.harvestedQuantity ?? undefined}
               step="any"
               required
-              placeholder="Nhập số lượng sản phẩm thu hồi..."
+              placeholder={lang === 'en' ? 'Enter recalled quantity...' : 'Nhập số lượng sản phẩm thu hồi...'}
               value={recalledQuantity}
               onChange={(e) => setRecalledQuantity(e.target.value ? Number(e.target.value) : '')}
             />
-          </div>
+          </label>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-              {lang === 'en' ? 'Recall Procedure & Disposal Notes' : 'Phương án thu hồi & Xử lý lô hàng lỗi'} *
-            </label>
+          <label className="structured-field-card">
+            <span>{lang === 'en' ? 'Recall Procedure & Disposal Notes *' : 'Phương án thu hồi & Xử lý lô hàng lỗi *'}</span>
             <textarea
               className="ui-input"
               rows={3}
               required
-              placeholder="Ghi rõ quy trình thu hồi, tiêu hủy hoặc đổi trả lô hàng..."
+              placeholder={lang === 'en' ? 'Describe recall steps, disposal, or lot replacement...' : 'Ghi rõ quy trình thu hồi, tiêu hủy hoặc đổi trả lô hàng...'}
               value={recallNotes}
               onChange={(e) => setRecallNotes(e.target.value)}
             />
-          </div>
+          </label>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <Button variant="secondary" type="button" onClick={() => setRecallTarget(null)} disabled={savingRecall}>
+          <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>
+            <Button className="ui-cancel-button" variant="secondary" type="button" onClick={() => setRecallTarget(null)} disabled={savingRecall}>
               {lang === 'en' ? 'Cancel' : 'Hủy'}
             </Button>
             <Button variant="primary" type="submit" loading={savingRecall}>

@@ -38,6 +38,7 @@ import {
   createTrainingRecordApi,
   deleteTrainingRecordApi,
 } from './trainingService';
+import { getFarmWorkersApi, type FarmWorkerResp } from '../staff/staffService';
 import {
   ChecklistRunResp,
   fetchChecklistHistoryApi,
@@ -143,7 +144,18 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
     trainingDate: new Date().toISOString().split('T')[0],
     imageUrl: '',
   });
+  const [trainingWorkers, setTrainingWorkers] = useState<FarmWorkerResp[]>([]);
+  const [selectedAttendeeIds, setSelectedAttendeeIds] = useState<number[]>([]);
   const [submittingTraining, setSubmittingTraining] = useState(false);
+
+  useEffect(() => {
+    if (!isCreateTrainingOpen || !selectedFarm?.id) return;
+    let cancelled = false;
+    getFarmWorkersApi(selectedFarm.id)
+      .then((list) => { if (!cancelled) setTrainingWorkers(list || []); })
+      .catch(() => { if (!cancelled) setTrainingWorkers([]); });
+    return () => { cancelled = true; };
+  }, [isCreateTrainingOpen, selectedFarm?.id]);
 
   const trainingStats = useMemo(() => {
     const totalCourses = trainingTotal || trainingRecords.length;
@@ -287,8 +299,15 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
         description: createTrainingForm.description.trim() || undefined,
         trainingDate: createTrainingForm.trainingDate,
         imageUrl: createTrainingForm.imageUrl.trim() || undefined,
+        attendees: selectedAttendeeIds.length > 0
+          ? selectedAttendeeIds.map((workerId) => ({
+              farmWorkerId: workerId,
+              attendanceStatus: 'attended',
+            }))
+          : undefined,
       });
       setIsCreateTrainingOpen(false);
+      setSelectedAttendeeIds([]);
       setCreateTrainingForm({
         trainingTitle: '',
         description: '',
@@ -1766,14 +1785,101 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
                       />
                     </div>
                     <div className="structured-field-card">
-                      <label htmlFor="training-imageUrl" className="structured-field-label">
-                        {(lang === 'en' ? "Evidence image / Certificate URL (optional)" : "Link ảnh minh chứng / Chứng chỉ (Tùy chọn)")}
-                      </label>
-                      <input id="training-imageUrl" className="ui-input"
-                        type="url"
-                        placeholder="https://example.com/certificate.jpg"
+                      <div className="structured-field-header" style={{ marginBottom: '8px' }}>
+                        <span className="structured-field-label">
+                          {lang === 'en'
+                            ? `Attendees — Staff & Workers (${selectedAttendeeIds.length} selected)`
+                            : `Danh sách tham gia — Nhân viên & Công nhân (${selectedAttendeeIds.length} đã chọn)`}
+                        </span>
+                        {trainingWorkers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedAttendeeIds.length === trainingWorkers.length) {
+                                setSelectedAttendeeIds([]);
+                              } else {
+                                setSelectedAttendeeIds(trainingWorkers.map((w) => w.workerId));
+                              }
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#059669',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            {selectedAttendeeIds.length === trainingWorkers.length
+                              ? (lang === 'en' ? 'Clear all' : 'Bỏ chọn tất cả')
+                              : (lang === 'en' ? 'Select all' : 'Chọn tất cả')}
+                          </button>
+                        )}
+                      </div>
+                      {trainingWorkers.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
+                          {lang === 'en'
+                            ? 'No worker profiles found in Staff & Assignments yet.'
+                            : 'Chưa có hồ sơ công nhân nào trong mục Nhân sự & Phân công.'}
+                        </p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '170px', overflowY: 'auto', paddingRight: '4px' }}>
+                          {trainingWorkers.map((w) => {
+                            const checked = selectedAttendeeIds.includes(w.workerId);
+                            return (
+                              <label
+                                key={w.workerId}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '10px',
+                                  padding: '8px 10px',
+                                  borderRadius: '8px',
+                                  border: checked ? '1px solid #10b981' : '1px solid #e2e8f0',
+                                  background: checked ? '#ecfdf5' : '#ffffff',
+                                  cursor: 'pointer',
+                                  fontSize: '13px',
+                                }}
+                              >
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={submittingTraining}
+                                    onChange={(e) => {
+                                      setSelectedAttendeeIds((prev) =>
+                                        e.target.checked
+                                          ? [...prev, w.workerId]
+                                          : prev.filter((id) => id !== w.workerId)
+                                      );
+                                    }}
+                                  />
+                                  <strong>{w.fullName}</strong>
+                                  <span style={{ fontSize: '11.5px', color: '#64748b' }}>({w.workerCode})</span>
+                                </span>
+                                <span style={{ fontSize: '11.5px', color: w.farmMemberId ? '#0369a1' : '#047857', background: w.farmMemberId ? '#e0f2fe' : '#dcfce7', padding: '2px 7px', borderRadius: '999px', fontWeight: 600 }}>
+                                  {w.farmMemberId
+                                    ? (lang === 'en' ? 'Staff' : 'Nhân viên')
+                                    : (lang === 'en' ? 'External Worker' : 'Công nhân ngoài')}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <FileUpload
                         value={createTrainingForm.imageUrl}
-                        onChange={(e) => setCreateTrainingForm((prev) => ({ ...prev, imageUrl: e.target.value }))}
+                        onChange={(url) => setCreateTrainingForm((prev) => ({ ...prev, imageUrl: url }))}
+                        label={lang === 'en' ? 'Evidence Image / Training Certificate (PDF/Photo)' : 'Ảnh minh chứng / Chứng chỉ tập huấn (PDF/Ảnh)'}
+                        hint={lang === 'en' ? 'Upload attendance sheet photo or training certificate for VietGAP 4.2 verification.' : 'Tải lên ảnh buổi tập huấn, danh sách ký tên hoặc chứng chỉ đào tạo chuẩn VietGAP 4.2.'}
+                        folder="mycropdiary/training"
+                        accept="image/*,application/pdf"
+                        disabled={submittingTraining}
                       />
                     </div>
                   </div>
