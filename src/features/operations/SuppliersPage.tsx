@@ -333,7 +333,7 @@ export function SuppliersPage({ embedded = false }: { embedded?: boolean }) {
   const suppliersPagination = usePagination(filteredSuppliers, JSON.stringify([keyword, purchaseFilter]));
 
   return (
-    <section className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <section className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       {detailLoader.feedback}
       {/* Status / Action Notification Banner */}
       {notification && (isDeleteError(translate(notification.text), notification.type)

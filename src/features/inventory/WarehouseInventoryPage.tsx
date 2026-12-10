@@ -360,7 +360,7 @@ export function WarehouseInventoryPage({ embedded = false }: { embedded?: boolea
   const inventoryPagination = usePagination(filteredInventories, JSON.stringify([selectedFarm?.id, filterWarehouseId, searchMaterialKeyword]));
 
   return (
-    <section className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <section className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       {/* Status / Action Notification Banner */}
       {notification && (isDeleteError(translate(notification.text), notification.type) ? <DeleteErrorToast text={translate(notification.text)} onClose={() => setNotification(null)} /> : (
         <div

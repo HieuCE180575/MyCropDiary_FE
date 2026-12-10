@@ -1303,7 +1303,7 @@ export function CropSeasonsPage() {
   // VIEW 2: CROP SEASONS LIST (/crop-seasons)
   // =========================================================
   return (
-    <div className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <div className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       {notification && (isDeleteError(translate(notification.text), notification.type)
         ? <DeleteErrorToast text={translate(notification.text)} onClose={() => setNotification(null)} />
         : (<div className={notification.type === 'success' ? 'alert-success' : 'alert-error'} role="status">

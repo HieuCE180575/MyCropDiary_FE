@@ -4,6 +4,8 @@ import { formatDate } from '../../shared/format/formatters';
 import { Button } from '../../shared/components/Button';
 import { Modal } from '../../shared/components/Modal';
 import { Icon } from '../../shared/components/Icon';
+import { PageHeading } from '../../shared/components/PageHeading';
+import { TabList, tabPanelProps } from '../../shared/components/TabList';
 import { Wrench, Plus, Settings2, Pencil } from 'lucide-react';
 import {
   type FarmEquipmentResp,
@@ -27,6 +29,7 @@ interface EquipmentMaintenanceManagerProps {
 
 export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false }: EquipmentMaintenanceManagerProps) {
   const { lang } = useLanguage();
+  const [activeSubTab, setActiveSubTab] = useState<'catalog' | 'logs'>('catalog');
   const [equipments, setEquipments] = useState<FarmEquipmentResp[]>([]);
   const [logs, setLogs] = useState<EquipmentMaintenanceResp[]>([]);
   const [loading, setLoading] = useState(false);
@@ -227,228 +230,256 @@ export function EquipmentMaintenanceManager({ farmId, farmName, isOwner = false 
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <PageHeading
+        title={
+          activeSubTab === 'catalog'
+            ? (lang === 'en' ? 'Equipment Catalog' : 'Danh mục thiết bị')
+            : (lang === 'en' ? 'Maintenance & Cleaning Logs' : 'Nhật ký bảo dưỡng & Rửa bình')
+        }
+        description={
+          lang === 'en'
+            ? `Manage farm equipment catalog and VietGAP 4.9 maintenance/cleaning logs for ${farmName}`
+            : `Quản lý danh mục máy móc, bình phun, cân đo và sổ theo dõi vệ sinh bảo dưỡng (VietGAP 4.9) cho ${farmName}`
+        }
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {activeSubTab === 'catalog' && isOwner && (
+            <Button variant="primary" onClick={openCreateEquipment}>
+              <Plus size={16} />
+              {lang === 'en' ? 'Add Equipment' : 'Thêm thiết bị'}
+            </Button>
+          )}
+          {activeSubTab === 'logs' && (
+            <Button variant="primary" onClick={openLogModal}>
+              <Plus size={16} />
+              {lang === 'en' ? 'Log Maintenance / Cleaning' : 'Ghi chép bảo dưỡng / Vệ sinh'}
+            </Button>
+          )}
+        </div>
+      </PageHeading>
+
       {errorMsg && (
         <div style={{ padding: '12px 16px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '13px', fontWeight: 600 }}>
           {errorMsg}
         </div>
       )}
 
-      {/* SECTION 1: Farm Equipment Catalog (Owner CUD, Staff Read-only) */}
-      <div className="panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 4px', color: 'var(--color-primary-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Settings2 size={18} color="#047857" />
-              {lang === 'en' ? 'Farm Equipment Catalog' : 'Danh mục thiết bị nông trại'}
-            </h3>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
-              {isOwner
-                ? (lang === 'en' ? 'Farm Owner can add, edit, or deactivate farm equipment.' : 'Chủ trang trại quản lý danh mục bình phun, cân đo, hệ thống tưới và máy móc của trang trại.')
-                : (lang === 'en' ? 'View farm equipment list (Only Farm Owner can add/edit/delete catalog).' : 'Danh sách thiết bị do Chủ trang trại quản lý (Nhân viên chỉ xem và chọn khi ghi nhật ký).')}
-            </p>
+      <div className="zone-clean-card">
+        <TabList
+          idPrefix="equipment-tabs"
+          label={lang === 'en' ? 'Equipment sections' : 'Danh mục thiết bị và bảo dưỡng'}
+          inset
+          value={activeSubTab}
+          onChange={setActiveSubTab}
+          items={[
+            {
+              value: 'catalog',
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Settings2 size={16} />
+                  {lang === 'en' ? `Equipment Catalog (${equipments.length})` : `Danh mục thiết bị (${equipments.length})`}
+                </span>
+              ),
+            },
+            {
+              value: 'logs',
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Wrench size={16} />
+                  {lang === 'en' ? `Maintenance & Cleaning Logs (${logs.length})` : `Nhật ký bảo dưỡng & Rửa bình (${logs.length})`}
+                </span>
+              ),
+            },
+          ]}
+        />
+
+        {/* TAB 1: Farm Equipment Catalog (Owner CUD, Staff Read-only) */}
+        {activeSubTab === 'catalog' && (
+          <div {...tabPanelProps('equipment-tabs', 'catalog')}>
+            <div className="ui-table-scroll" tabIndex={0}>
+              <table className="ui-data-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'en' ? 'Code' : 'Mã thiết bị'}</th>
+                    <th>{lang === 'en' ? 'Equipment Name' : 'Tên thiết bị'}</th>
+                    <th>{lang === 'en' ? 'Type' : 'Phân loại'}</th>
+                    <th>{lang === 'en' ? 'Status' : 'Trạng thái'}</th>
+                    <th>{lang === 'en' ? 'Notes' : 'Ghi chú'}</th>
+                    {isOwner && <th style={{ textAlign: 'center' }}>{lang === 'en' ? 'Actions' : 'Thao tác'}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && equipments.length === 0 ? (
+                    <tr>
+                      <td colSpan={isOwner ? 6 : 5} style={{ textAlign: 'center', padding: '24px', color: 'var(--color-muted)' }}>
+                        {lang === 'en' ? 'Loading equipment catalog...' : 'Đang tải danh mục thiết bị...'}
+                      </td>
+                    </tr>
+                  ) : equipments.length === 0 ? (
+                    <tr>
+                      <td colSpan={isOwner ? 6 : 5} style={{ textAlign: 'center', padding: '24px', color: 'var(--color-muted)' }}>
+                        {lang === 'en' ? 'No equipment registered yet.' : 'Chưa có thiết bị nào trong danh mục.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    equipments.map((eq) => (
+                      <tr key={eq.equipmentId}>
+                        <td><span className="vietgap-trace-code">{eq.equipmentCode}</span></td>
+                        <td><strong>{eq.equipmentName}</strong></td>
+                        <td>{getEquipmentTypeLabel(eq.equipmentType)}</td>
+                        <td>
+                          <span style={{
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            backgroundColor: eq.status === 'ACTIVE' ? '#ecfdf5' : eq.status === 'MAINTENANCE' ? '#fffbeb' : '#f1f5f9',
+                            color: eq.status === 'ACTIVE' ? '#047857' : eq.status === 'MAINTENANCE' ? '#b45309' : '#64748b',
+                          }}>
+                            {eq.status === 'ACTIVE'
+                              ? (lang === 'en' ? 'Active' : 'Đang sử dụng')
+                              : eq.status === 'MAINTENANCE'
+                                ? (lang === 'en' ? 'Maintenance' : 'Đang bảo dưỡng')
+                                : (lang === 'en' ? 'Inactive' : 'Ngưng sử dụng')}
+                          </span>
+                        </td>
+                        <td style={{ maxWidth: '280px' }}>{eq.notes || '-'}</td>
+                        {isOwner && (
+                          <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <div className="table-action-btns" style={{ justifyContent: 'center' }}>
+                              <button
+                                type="button"
+                                className="table-icon-btn edit"
+                                onClick={() => openEditEquipment(eq)}
+                                title={lang === 'en' ? 'Edit' : 'Chỉnh sửa'}
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="table-icon-btn danger"
+                                onClick={() => void handleDeleteEquipment(eq)}
+                                title={lang === 'en' ? 'Delete' : 'Xóa'}
+                              >
+                                <Icon name="trash" size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-          {isOwner && (
-            <Button variant="primary" onClick={openCreateEquipment}>
-              <Plus size={16} />
-              {lang === 'en' ? 'Add Equipment' : 'Thêm thiết bị'}
-            </Button>
-          )}
-        </div>
+        )}
 
-        <div className="ui-table-scroll" tabIndex={0}>
-          <table className="ui-data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'en' ? 'Code' : 'Mã thiết bị'}</th>
-                <th>{lang === 'en' ? 'Equipment Name' : 'Tên thiết bị'}</th>
-                <th>{lang === 'en' ? 'Type' : 'Phân loại'}</th>
-                <th>{lang === 'en' ? 'Status' : 'Trạng thái'}</th>
-                <th>{lang === 'en' ? 'Notes' : 'Ghi chú'}</th>
-                {isOwner && <th style={{ textAlign: 'center' }}>{lang === 'en' ? 'Actions' : 'Thao tác'}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && equipments.length === 0 ? (
-                <tr>
-                  <td colSpan={isOwner ? 6 : 5} style={{ textAlign: 'center', padding: '20px', color: 'var(--color-muted)' }}>
-                    {lang === 'en' ? 'Loading equipment catalog...' : 'Đang tải danh mục thiết bị...'}
-                  </td>
-                </tr>
-              ) : equipments.length === 0 ? (
-                <tr>
-                  <td colSpan={isOwner ? 6 : 5} style={{ textAlign: 'center', padding: '20px', color: 'var(--color-muted)' }}>
-                    {lang === 'en' ? 'No equipment registered yet.' : 'Chưa có thiết bị nào trong danh mục.'}
-                  </td>
-                </tr>
-              ) : (
-                equipments.map((eq) => (
-                  <tr key={eq.equipmentId}>
-                    <td><span className="vietgap-trace-code">{eq.equipmentCode}</span></td>
-                    <td><strong>{eq.equipmentName}</strong></td>
-                    <td>{getEquipmentTypeLabel(eq.equipmentType)}</td>
-                    <td>
-                      <span style={{
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        backgroundColor: eq.status === 'ACTIVE' ? '#ecfdf5' : eq.status === 'MAINTENANCE' ? '#fffbeb' : '#f1f5f9',
-                        color: eq.status === 'ACTIVE' ? '#047857' : eq.status === 'MAINTENANCE' ? '#b45309' : '#64748b',
-                      }}>
-                        {eq.status === 'ACTIVE' ? 'Đang sử dụng' : eq.status === 'MAINTENANCE' ? 'Đang bảo dưỡng' : 'Ngưng sử dụng'}
-                      </span>
-                    </td>
-                    <td style={{ maxWidth: '280px' }}>{eq.notes || '-'}</td>
-                    {isOwner && (
-                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <div className="table-action-btns" style={{ justifyContent: 'center' }}>
-                          <button
-                            type="button"
-                            className="table-icon-btn edit"
-                            onClick={() => openEditEquipment(eq)}
-                            title={lang === 'en' ? 'Edit' : 'Chỉnh sửa'}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            className="table-icon-btn danger"
-                            onClick={() => void handleDeleteEquipment(eq)}
-                            title={lang === 'en' ? 'Delete' : 'Xóa'}
-                          >
-                            <Icon name="trash" size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    )}
+        {/* TAB 2: Maintenance & Cleaning Logs (Staff + Owner) */}
+        {activeSubTab === 'logs' && (
+          <div {...tabPanelProps('equipment-tabs', 'logs')}>
+            <div className="zone-clean-filter-bar">
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by operation:' : 'Lọc thao tác:'}</span>
+                <select
+                  className="ui-select"
+                  style={{ width: 'auto', padding: '6px 12px' }}
+                  value={filterAction}
+                  onChange={(e) => setFilterAction(e.target.value)}
+                >
+                  <option value="ALL">{lang === 'en' ? 'All operations' : 'Tất cả hoạt động'}</option>
+                  <option value="rinse_cleaning">{lang === 'en' ? 'Sprayer Cleaning' : 'Súc rửa bình phun'}</option>
+                  <option value="calibration">{lang === 'en' ? 'Calibration' : 'Hiệu chuẩn cân/dụng cụ đo'}</option>
+                  <option value="maintenance_repair">{lang === 'en' ? 'Maintenance / Repair' : 'Bảo dưỡng / Sửa chữa'}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="ui-table-scroll" tabIndex={0}>
+              <table className="ui-data-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'en' ? 'Date' : 'Ngày thực hiện'}</th>
+                    <th>{lang === 'en' ? 'Equipment' : 'Thiết bị / Mã'}</th>
+                    <th>{lang === 'en' ? 'Action' : 'Hoạt động'}</th>
+                    <th>{lang === 'en' ? 'Rinse Water Handling' : 'Xử lý nước súc rửa'}</th>
+                    <th>{lang === 'en' ? 'Details / Result' : 'Nội dung chi tiết / Kiểm chuẩn'}</th>
+                    <th>{lang === 'en' ? 'Safety' : 'An toàn'}</th>
+                    <th>{lang === 'en' ? 'Performer' : 'Người thực hiện'}</th>
+                    {isOwner && <th style={{ textAlign: 'center' }}>{lang === 'en' ? 'Action' : 'Thao tác'}</th>}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* SECTION 2: Maintenance & Cleaning Logs (Staff + Owner) */}
-      <div className="panel" style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-        <div>
-          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 6px', color: 'var(--color-primary-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Wrench size={20} color="#047857" />
-            {lang === 'en' ? 'Equipment Maintenance & Cleaning Log (VietGAP 4.9)' : 'Sổ theo dõi vệ sinh, súc rửa bình phun & Bảo dưỡng thiết bị (Mục 4.9 VietGAP)'}
-          </h2>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
-            {lang === 'en'
-              ? 'Track cleaning of chemical sprayers, scales calibration, and equipment maintenance for '
-              : 'Ghi chép vệ sinh súc rửa bình xịt, kiểm chuẩn cân đóng gói và bảo dưỡng máy móc nông nghiệp cho '}
-            <strong>{farmName}</strong>
-          </p>
-        </div>
-
-        <Button variant="primary" onClick={openLogModal}>
-          <Plus size={16} />
-          {lang === 'en' ? 'Log Maintenance / Cleaning' : 'Ghi chép bảo dưỡng / Vệ sinh'}
-        </Button>
-      </div>
-
-      {/* Filter bar */}
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by operation:' : 'Lọc thao tác:'}</span>
-        <select
-          className="ui-select"
-          style={{ width: 'auto', padding: '6px 12px' }}
-          value={filterAction}
-          onChange={(e) => setFilterAction(e.target.value)}
-        >
-          <option value="ALL">{lang === 'en' ? 'All operations' : 'Tất cả hoạt động'}</option>
-          <option value="rinse_cleaning">{lang === 'en' ? 'Sprayer Cleaning' : 'Súc rửa bình phun'}</option>
-          <option value="calibration">{lang === 'en' ? 'Calibration' : 'Hiệu chuẩn cân/dụng cụ đo'}</option>
-          <option value="maintenance_repair">{lang === 'en' ? 'Maintenance / Repair' : 'Bảo dưỡng / Sửa chữa'}</option>
-        </select>
-      </div>
-
-      {/* Maintenance Log Table */}
-      <div className="zone-clean-card" style={{ padding: '0', overflow: 'hidden' }}>
-        <div className="ui-table-scroll" tabIndex={0}>
-          <table className="ui-data-table">
-            <thead>
-              <tr>
-                <th>{lang === 'en' ? 'Date' : 'Ngày thực hiện'}</th>
-                <th>{lang === 'en' ? 'Equipment' : 'Thiết bị / Mã'}</th>
-                <th>{lang === 'en' ? 'Action' : 'Hoạt động'}</th>
-                <th>{lang === 'en' ? 'Rinse Water Handling' : 'Xử lý nước súc rửa'}</th>
-                <th>{lang === 'en' ? 'Details / Result' : 'Nội dung chi tiết / Kiểm chuẩn'}</th>
-                <th>{lang === 'en' ? 'Safety' : 'An toàn'}</th>
-                <th>{lang === 'en' ? 'Performer' : 'Người thực hiện'}</th>
-                {isOwner && <th style={{ textAlign: 'center' }}>{lang === 'en' ? 'Action' : 'Thao tác'}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && logs.length === 0 ? (
-                <tr>
-                  <td colSpan={isOwner ? 8 : 7} style={{ textAlign: 'center', padding: '30px', color: 'var(--color-muted)' }}>
-                    {lang === 'en' ? 'Loading maintenance records...' : 'Đang tải nhật ký bảo dưỡng...'}
-                  </td>
-                </tr>
-              ) : filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={isOwner ? 8 : 7} style={{ textAlign: 'center', padding: '30px', color: 'var(--color-muted)' }}>
-                    {lang === 'en' ? 'No equipment maintenance records found.' : 'Chưa có bản ghi bảo dưỡng thiết bị nào.'}
-                  </td>
-                </tr>
-              ) : (
-                filteredLogs.map((log) => (
-                  <tr key={log.maintenanceId}>
-                    <td><strong>{formatDate(log.actionDate, lang)}</strong></td>
-                    <td>
-                      <strong>{log.equipmentName}</strong>
-                      {log.equipmentCode && <div style={{ fontSize: '11px', color: '#64748b' }}>Mã: {log.equipmentCode}</div>}
-                    </td>
-                    <td>
-                      <span style={{
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        backgroundColor: log.actionType === 'rinse_cleaning' ? '#e0f2fe' : '#fef3c7',
-                        color: log.actionType === 'rinse_cleaning' ? '#0369a1' : '#b45309',
-                      }}>
-                        {getActionLabel(log.actionType)}
-                      </span>
-                    </td>
-                    <td>{getRinseHandlingLabel(log.rinseWaterHandling)}</td>
-                    <td style={{ maxWidth: '300px' }}>{log.notes || '-'}</td>
-                    <td>
-                      <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        color: log.isSafeForUse ? '#047857' : '#dc2626',
-                      }}>
-                        {log.isSafeForUse ? '✓ Đạt chuẩn' : '⚠️ Chưa đạt'}
-                      </span>
-                    </td>
-                    <td>{log.performerName}</td>
-                    {isOwner && (
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className="table-icon-btn danger"
-                          onClick={() => void handleDeleteLog(log.maintenanceId)}
-                          title={lang === 'en' ? 'Delete' : 'Xóa'}
-                        >
-                          <Icon name="trash" size={15} />
-                        </button>
+                </thead>
+                <tbody>
+                  {loading && logs.length === 0 ? (
+                    <tr>
+                      <td colSpan={isOwner ? 8 : 7} style={{ textAlign: 'center', padding: '30px', color: 'var(--color-muted)' }}>
+                        {lang === 'en' ? 'Loading maintenance records...' : 'Đang tải nhật ký bảo dưỡng...'}
                       </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </tr>
+                  ) : filteredLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={isOwner ? 8 : 7} style={{ textAlign: 'center', padding: '30px', color: 'var(--color-muted)' }}>
+                        {lang === 'en' ? 'No equipment maintenance records found.' : 'Chưa có bản ghi bảo dưỡng thiết bị nào.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredLogs.map((log) => (
+                      <tr key={log.maintenanceId}>
+                        <td><strong>{formatDate(log.actionDate, lang)}</strong></td>
+                        <td>
+                          <strong>{log.equipmentName}</strong>
+                          {log.equipmentCode && <div style={{ fontSize: '11px', color: '#64748b' }}>{lang === 'en' ? 'Code:' : 'Mã:'} {log.equipmentCode}</div>}
+                        </td>
+                        <td>
+                          <span style={{
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            backgroundColor: log.actionType === 'rinse_cleaning' ? '#e0f2fe' : '#fef3c7',
+                            color: log.actionType === 'rinse_cleaning' ? '#0369a1' : '#b45309',
+                          }}>
+                            {getActionLabel(log.actionType)}
+                          </span>
+                        </td>
+                        <td>{getRinseHandlingLabel(log.rinseWaterHandling)}</td>
+                        <td style={{ maxWidth: '300px' }}>{log.notes || '-'}</td>
+                        <td>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            color: log.isSafeForUse ? '#047857' : '#dc2626',
+                          }}>
+                            {log.isSafeForUse
+                              ? (lang === 'en' ? '✓ Safe' : '✓ Đạt chuẩn')
+                              : (lang === 'en' ? '⚠️ Unsafe' : '⚠️ Chưa đạt')}
+                          </span>
+                        </td>
+                        <td>{log.performerName}</td>
+                        {isOwner && (
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              className="table-icon-btn danger"
+                              onClick={() => void handleDeleteLog(log.maintenanceId)}
+                              title={lang === 'en' ? 'Delete' : 'Xóa'}
+                            >
+                              <Icon name="trash" size={15} />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal 1: Owner-only Create/Edit Equipment */}

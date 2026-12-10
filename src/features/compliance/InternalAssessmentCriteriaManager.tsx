@@ -1154,7 +1154,7 @@ export function InternalCriteriaPage() {
 
   if (!selectedFarm?.id) {
     return (
-      <div className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+      <div className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
         <EmptyState
           className="panel"
           title={lang === 'en' ? 'Select a farm first' : 'Vui lòng chọn trang trại'}
@@ -1169,7 +1169,7 @@ export function InternalCriteriaPage() {
   }
 
   return (
-    <div className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <div className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       <div style={{ marginBottom: '20px' }}>
         <TabList
           idPrefix="internal-assessment-tabs"

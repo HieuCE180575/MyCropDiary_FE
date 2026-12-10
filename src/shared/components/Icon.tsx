@@ -8,7 +8,7 @@ import {
   Sun, Moon, ChevronLeft, ChevronRight, SlidersHorizontal, Maximize2,
   Activity, Layers, Zap, Database, Building2, Trash2, Weight, FlaskConical, Grip, Users, Gauge, MapPin, Bug, Thermometer, ArrowUp,
   Target, Telescope, Settings, CirclePlay, Cloud, Camera, QrCode, ChevronUp, Image as ImageIcon,
-  LockKeyholeOpen, Power, Ban, Mic, MicOff, Volume2,
+  LockKeyholeOpen, Power, Ban, Mic, MicOff, Volume2, Wrench,
   type LucideIcon, type LucideProps,
 } from 'lucide-react';
 
@@ -34,6 +34,7 @@ const icons: Record<string, LucideIcon> = {
   activity: Activity, layers: Layers, zap: Zap, database: Database, building: Building2, trash: Trash2,
   weight: Weight, flask: FlaskConical, granules: Grip, help: CircleHelp,
   users: Users, gauge: Gauge, 'map-pin': MapPin, bug: Bug, thermometer: Thermometer, 'arrow-up': ArrowUp,
+  wrench: Wrench,
 };
 
 export function Icon({ name, className, ...props }: LucideProps & { name: string }) {

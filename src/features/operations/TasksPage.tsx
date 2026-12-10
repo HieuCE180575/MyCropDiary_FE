@@ -379,7 +379,7 @@ export function TasksPage() {
 
 
   return (
-    <section className="tasks-page" style={{ maxWidth: '100%', width: '100%', margin: '0 auto', padding: '12px 16px 32px', boxSizing: 'border-box' }}>
+    <section className="tasks-page" style={{ maxWidth: '100%', width: '100%', margin: '0 auto', paddingBottom: '40px', boxSizing: 'border-box' }}>
       {detailLoader.feedback}
       {/* Notification Banner */}
       {notification && (isDeleteError(translate(notification.text), notification.type)

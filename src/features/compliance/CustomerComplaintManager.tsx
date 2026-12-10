@@ -5,7 +5,8 @@ import { formatDate, formatNumber } from '../../shared/format/formatters';
 import { Button } from '../../shared/components/Button';
 import { Modal } from '../../shared/components/Modal';
 import { Icon } from '../../shared/components/Icon';
-import { MessageSquareWarning, Plus, CheckCircle2, RotateCcw } from 'lucide-react';
+import { PageHeading } from '../../shared/components/PageHeading';
+import { Plus, CheckCircle2, RotateCcw } from 'lucide-react';
 import { apiRequest } from '../../shared/api/httpClient';
 import type { ApiResponse } from '../../shared/types/api';
 import {
@@ -207,90 +208,84 @@ export function CustomerComplaintManager({ farmId, farmName, isOwner = false }: 
 
   const getSeverityBadge = (sev: string) => {
     if (sev === 'critical') {
-      return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, background: '#fee2e2', color: '#dc2626' }}>Nghiêm trọng</span>;
+      return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, background: '#fee2e2', color: '#dc2626' }}>{lang === 'en' ? 'Critical' : 'Nghiêm trọng'}</span>;
     }
     if (sev === 'medium') {
-      return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, background: '#fef3c7', color: '#b45309' }}>Trung bình</span>;
+      return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, background: '#fef3c7', color: '#b45309' }}>{lang === 'en' ? 'Medium' : 'Trung bình'}</span>;
     }
-    return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, background: '#f1f5f9', color: '#475569' }}>Thấp</span>;
+    return <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, background: '#f1f5f9', color: '#475569' }}>{lang === 'en' ? 'Low' : 'Thấp'}</span>;
   };
 
   const getStatusBadge = (log: CustomerComplaintResp) => {
     if (log.status === 'recalled' || log.isRecallRequired) {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, backgroundColor: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}>
-          ⚠️ Thu hồi {log.recalledQuantity ? `${formatNumber(log.recalledQuantity, lang)} ${log.harvestedUnit || 'kg'}` : ''}
+          ⚠️ {lang === 'en' ? 'Recalled' : 'Thu hồi'} {log.recalledQuantity ? `${formatNumber(log.recalledQuantity, lang)} ${log.harvestedUnit || 'kg'}` : ''}
         </span>
       );
     }
     if (log.status === 'resolved') {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
-          ✓ Đã giải quyết
+          ✓ {lang === 'en' ? 'Resolved' : 'Đã giải quyết'}
         </span>
       );
     }
     if (log.status === 'investigating') {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }}>
-          Đang điều tra
+          {lang === 'en' ? 'Investigating' : 'Đang điều tra'}
         </span>
       );
     }
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
-        Mới tiếp nhận
+        {lang === 'en' ? 'Received' : 'Mới tiếp nhận'}
       </span>
     );
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <PageHeading
+        title={lang === 'en' ? 'Complaints & Product Recall (VietGAP 4.10)' : 'Khiếu nại & Thu hồi sản phẩm (VietGAP 4.10)'}
+        description={
+          lang === 'en'
+            ? `Staff & Owner can log customer complaints; Farm Owner resolves complaints or records product recalls for ${farmName}`
+            : `Nhân viên & Chủ trại ghi nhận khiếu nại; riêng Chủ trang trại duyệt giải quyết và thu hồi lô hàng cho ${farmName}`
+        }
+      >
+        <Button variant="primary" onClick={openCreateModal}>
+          <Plus size={16} />
+          {lang === 'en' ? 'Log Customer Complaint' : 'Ghi nhận khiếu nại'}
+        </Button>
+      </PageHeading>
+
       {errorMsg && (
         <div style={{ padding: '12px 16px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '13px', fontWeight: 600 }}>
           {errorMsg}
         </div>
       )}
 
-      <div className="panel" style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-        <div>
-          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 6px', color: 'var(--color-primary-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <MessageSquareWarning size={20} color="#047857" />
-            {lang === 'en' ? 'Customer Complaints & Product Recall Log (VietGAP 4.10)' : 'Sổ tiếp nhận khiếu nại khách hàng & Thu hồi sản phẩm (Mục 4.10 VietGAP)'}
-          </h2>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
-            {lang === 'en'
-              ? 'Staff & Owner can log customer complaints; only Farm Owner can resolve complaints or record product recalls for '
-              : 'Nhân viên & Chủ trại ghi nhận khiếu nại; riêng Chủ trang trại duyệt giải quyết và thu hồi lô hàng cho '}
-            <strong>{farmName}</strong>
-          </p>
+      {/* Unified Card: Filter Bar + Table */}
+      <div className="zone-clean-card">
+        <div className="zone-clean-filter-bar">
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by status:' : 'Lọc trạng thái:'}</span>
+            <select
+              className="ui-select"
+              style={{ width: 'auto', padding: '6px 12px' }}
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
+              <option value="ALL">{lang === 'en' ? 'All complaints' : 'Tất cả khiếu nại'}</option>
+              <option value="received">{lang === 'en' ? 'Received' : 'Mới tiếp nhận'}</option>
+              <option value="investigating">{lang === 'en' ? 'Investigating' : 'Đang điều tra'}</option>
+              <option value="resolved">{lang === 'en' ? 'Resolved' : 'Đã giải quyết'}</option>
+              <option value="recalled">{lang === 'en' ? 'Recalled' : 'Đã thu hồi lô'}</option>
+            </select>
+          </div>
         </div>
-
-        <Button variant="primary" onClick={openCreateModal}>
-          <Plus size={16} />
-          {lang === 'en' ? 'Log Customer Complaint' : 'Ghi nhận khiếu nại'}
-        </Button>
-      </div>
-
-      {/* Filter bar */}
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by status:' : 'Lọc trạng thái:'}</span>
-        <select
-          className="ui-select"
-          style={{ width: 'auto', padding: '6px 12px' }}
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-        >
-          <option value="ALL">{lang === 'en' ? 'All complaints' : 'Tất cả khiếu nại'}</option>
-          <option value="received">{lang === 'en' ? 'Received' : 'Mới tiếp nhận'}</option>
-          <option value="investigating">{lang === 'en' ? 'Investigating' : 'Đang điều tra'}</option>
-          <option value="resolved">{lang === 'en' ? 'Resolved' : 'Đã giải quyết'}</option>
-          <option value="recalled">{lang === 'en' ? 'Recalled' : 'Đã thu hồi lô'}</option>
-        </select>
-      </div>
-
-      {/* Table */}
-      <div className="zone-clean-card" style={{ padding: '0', overflow: 'hidden' }}>
         <div className="ui-table-scroll" tabIndex={0}>
           <table className="ui-data-table">
             <thead>

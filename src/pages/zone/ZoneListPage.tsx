@@ -328,7 +328,7 @@ export function ZoneListPage() {
   };
 
   return (
-    <section className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <section className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       {/* Hidden container strictly preserving .stat-number elements for test assertions */}
       <div className="zone-stats-sr-only" style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
         <span className="stat-number">{(lang === 'en' ? statsReady ? `${zones.length} zones` : "—" : statsReady ? `${zones.length} khu` : '—')}</span>

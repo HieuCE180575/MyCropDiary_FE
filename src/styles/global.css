@@ -1018,8 +1018,10 @@ p {
 
 .page-content {
   padding: 25px 30px 30px;
+  width: 100%;
   max-width: 1560px;
   margin: 0 auto;
+  box-sizing: border-box;
 }
 
 /* ---------- Dashboard ---------- */

@@ -297,7 +297,7 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
   const pagination = usePagination(expenses, JSON.stringify([farmId, keyword, selectedSeasonId, selectedCategory, startDate, endDate]));
 
   return (
-    <section className="farm-registration-page" style={{ maxWidth: '1400px', margin: '0 auto', paddingBottom: '40px' }}>
+    <section className="farm-registration-page" style={{ width: '100%', maxWidth: '100%', margin: '0 auto', paddingBottom: '40px' }}>
       {/* Status / Action Notification Banner */}
       {notification && (isDeleteError(translate(notification.text), notification.type)
         ? <DeleteErrorToast text={translate(notification.text)} onClose={() => setNotification(null)} />

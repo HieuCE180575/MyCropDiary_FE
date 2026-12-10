@@ -4,7 +4,8 @@ import { formatDate, formatNumber } from '../../shared/format/formatters';
 import { Button } from '../../shared/components/Button';
 import { Modal } from '../../shared/components/Modal';
 import { Icon } from '../../shared/components/Icon';
-import { Trash2, Plus, Pencil } from 'lucide-react';
+import { PageHeading } from '../../shared/components/PageHeading';
+import { Plus, Pencil } from 'lucide-react';
 import {
   type HazardousWasteResp,
   fetchHazardousWastesApi,
@@ -161,51 +162,45 @@ export function HazardousWasteManager({ farmId, farmName }: { farmId: number; fa
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <PageHeading
+        title={lang === 'en' ? 'Hazardous Waste & Packaging (VietGAP 4.8)' : 'Vỏ thuốc & Rác thải nguy hại (VietGAP 4.8)'}
+        description={
+          lang === 'en'
+            ? `Record collection, triple rinsing, and safe disposal/handover of chemical waste containers for ${farmName}`
+            : `Ghi chép thu gom, súc rửa 3 lần và lưu trữ/bàn giao xử lý chất thải nguy hại cho ${farmName}`
+        }
+      >
+        <Button variant="primary" onClick={openCreateModal}>
+          <Plus size={16} />
+          {lang === 'en' ? 'Record Waste Collection' : 'Ghi chép đợt thu gom rác'}
+        </Button>
+      </PageHeading>
+
       {errorMsg && (
         <div style={{ padding: '12px 16px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '13px', fontWeight: 600 }}>
           {errorMsg}
         </div>
       )}
 
-      <div className="panel" style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-        <div>
-          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 6px', color: 'var(--color-primary-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Trash2 size={20} color="#047857" />
-            {lang === 'en' ? 'Hazardous Waste & Pesticide Packaging Log (VietGAP 4.8)' : 'Sổ theo dõi thu gom rác & Vỏ bao bì thuốc BVTV (Mục 4.8 VietGAP)'}
-          </h2>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-muted)' }}>
-            {lang === 'en'
-              ? 'Record collection, triple rinsing, and safe disposal/handover of chemical waste containers for '
-              : 'Ghi chép thu gom, súc rửa 3 lần và lưu trữ/bàn giao xử lý chất thải nguy hại cho '}
-            <strong>{farmName}</strong>
-          </p>
+      {/* Unified Card: Filter Bar + Table */}
+      <div className="zone-clean-card">
+        <div className="zone-clean-filter-bar">
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by type:' : 'Lọc loại rác:'}</span>
+            <select
+              className="ui-select"
+              style={{ width: 'auto', padding: '6px 12px' }}
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+            >
+              <option value="ALL">{lang === 'en' ? 'All waste types' : 'Tất cả loại rác thải'}</option>
+              <option value="pesticide_bottle">{lang === 'en' ? 'Pesticide Bottles' : 'Vỏ chai/lọ thuốc BVTV'}</option>
+              <option value="fertilizer_pack">{lang === 'en' ? 'Fertilizer Packaging' : 'Bao bì phân bón'}</option>
+              <option value="medical">{lang === 'en' ? 'Medical Waste' : 'Rác y tế / Kiểm nghiệm'}</option>
+              <option value="other">{lang === 'en' ? 'Other' : 'Rác thải nguy hại khác'}</option>
+            </select>
+          </div>
         </div>
-
-        <Button variant="primary" onClick={openCreateModal}>
-          <Plus size={16} />
-          {lang === 'en' ? 'Record Waste Collection' : 'Ghi chép đợt thu gom rác'}
-        </Button>
-      </div>
-
-      {/* Filter bar */}
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600 }}>{lang === 'en' ? 'Filter by type:' : 'Lọc loại rác:'}</span>
-        <select
-          className="ui-select"
-          style={{ width: 'auto', padding: '6px 12px' }}
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-        >
-          <option value="ALL">{lang === 'en' ? 'All waste types' : 'Tất cả loại rác thải'}</option>
-          <option value="pesticide_bottle">{lang === 'en' ? 'Pesticide Bottles' : 'Vỏ chai/lọ thuốc BVTV'}</option>
-          <option value="fertilizer_pack">{lang === 'en' ? 'Fertilizer Packaging' : 'Bao bì phân bón'}</option>
-          <option value="medical">{lang === 'en' ? 'Medical Waste' : 'Rác y tế / Kiểm nghiệm'}</option>
-          <option value="other">{lang === 'en' ? 'Other' : 'Rác thải nguy hại khác'}</option>
-        </select>
-      </div>
-
-      {/* Table */}
-      <div className="zone-clean-card" style={{ padding: '0', overflow: 'hidden' }}>
         <div className="ui-table-scroll" tabIndex={0}>
           <table className="ui-data-table">
             <thead>
