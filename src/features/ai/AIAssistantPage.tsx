@@ -193,6 +193,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
   /** ID bản nháp đang được gọi API lưu thành nhật ký canh tác (dùng cho trạng thái loading nút) */
   const [approvingDraftId, setApprovingDraftId] = useState<string | null>(null);
   /** Cờ đang gửi API góp ý chung (chống double-submit) */
+  const [generalFeedbackRating, setGeneralFeedbackRating] = useState<number>(5);
   const [submittingGeneralFeedback, setSubmittingGeneralFeedback] = useState(false);
 
   /** Tạo khóa `localStorage` riêng theo `farmId` để lưu trạng thái duyệt/hủy của các bản nháp AI */
@@ -528,9 +529,10 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
         return;
       }
 
-      await reportAIMessage(targetAssistantMsg.messageId, 5, trimmed);
+      await reportAIMessage(targetAssistantMsg.messageId, generalFeedbackRating, trimmed);
       setFeedbackSent(true);
       setFeedbackText('');
+      setGeneralFeedbackRating(5);
       await loadFeedbackHistory();
       showToast(
         lang === 'en'
@@ -1042,6 +1044,33 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
             )}
 
             <form onSubmit={handleGeneralFeedback} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="structured-field-card">
+                <label className="structured-field-label">
+                  {(lang === 'en' ? "Star rating:" : "Đánh giá số sao:")}
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setGeneralFeedbackRating(star)}
+                      style={{
+                        padding: '7px 4px',
+                        borderRadius: '6px',
+                        border: `1px solid ${generalFeedbackRating === star ? 'var(--color-warning)' : 'var(--color-input-border)'}`,
+                        background: generalFeedbackRating === star ? 'var(--color-warning-bg)' : 'var(--color-surface)',
+                        cursor: 'pointer',
+                        fontSize: '13px',
+                        fontWeight: 650,
+                        whiteSpace: 'nowrap',
+                        color: generalFeedbackRating === star ? 'var(--color-warning)' : 'var(--color-body)',
+                      }}
+                    >
+                      {star} ⭐
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="structured-field-card"><label htmlFor="general-ai-feedback">{lang === 'en' ? 'Feedback' : 'Nội dung góp ý'}</label>
               <textarea id="general-ai-feedback" aria-label={(lang === 'en' ? 'Enter your feedback...' : 'Nhập nội dung đóng góp của bạn...')} className="ui-textarea"
                 rows={4}

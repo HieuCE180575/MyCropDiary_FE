@@ -5,6 +5,7 @@ import { Button } from '../../shared/components/Button';
 import { TablePagination } from '../../shared/components/TablePagination';
 import { Icon } from '../../shared/components/Icon';
 import { Modal } from '../../shared/components/Modal';
+import { FileUpload } from '../../shared/components/FileUpload';
 
 
 import { formatDate } from '../../shared/format/formatters';
@@ -718,17 +719,15 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
             />
           </div>
 
-          <div className="structured-field-card">
-            <div className="structured-field-header">
-              <label className="structured-field-label" htmlFor="expenses-page-control-4">{lang === 'en' ? 'Receipt Photo URL' : 'Đường dẫn ảnh hóa đơn / chứng từ'}</label>
-              <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
-            </div>
-            <input id="expenses-page-control-4" className="ui-input"
-              type="url"
+          <div>
+            <FileUpload
               value={recordForm.receiptImageUrl}
-              onChange={(e) => setRecordForm({ ...recordForm, receiptImageUrl: e.target.value })}
-              placeholder={(lang === 'en' ? "https://images.unsplash.com/... or receipt image URL" : "https://images.unsplash.com/... hoặc link ảnh chứng từ")}
-              style={{ width: '100%', padding: '9px 12px', outline: 'none' }}
+              onChange={(url) => setRecordForm({ ...recordForm, receiptImageUrl: url })}
+              label={lang === 'en' ? 'Receipt / Invoice Photo (Optional)' : 'Ảnh hóa đơn / chứng từ (Tùy chọn)'}
+              hint={lang === 'en' ? 'Upload receipt photo or PDF invoice for expense verification.' : 'Tải lên ảnh chụp hóa đơn hoặc file PDF chứng từ chi phí.'}
+              folder="mycropdiary/expenses"
+              accept="image/*,application/pdf"
+              disabled={submittingRecord}
             />
           </div>
 
@@ -842,16 +841,15 @@ export function ExpensesPage({ embedded = false }: { embedded?: boolean }) {
               />
             </div>
 
-            <div className="structured-field-card">
-              <div className="structured-field-header">
-              <label className="structured-field-label" htmlFor="expenses-page-control-8">{lang === 'en' ? 'Receipt Photo URL' : 'Đường dẫn ảnh hóa đơn / chứng từ'}</label>
-              <span className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</span>
-            </div>
-              <input id="expenses-page-control-8" className="ui-input"
-                type="url"
+            <div>
+              <FileUpload
                 value={updateForm.receiptImageUrl}
-                onChange={(e) => setUpdateForm({ ...updateForm, receiptImageUrl: e.target.value })}
-                style={{ width: '100%', padding: '9px 12px', outline: 'none' }}
+                onChange={(url) => setUpdateForm({ ...updateForm, receiptImageUrl: url })}
+                label={lang === 'en' ? 'Receipt / Invoice Photo (Optional)' : 'Ảnh hóa đơn / chứng từ (Tùy chọn)'}
+                hint={lang === 'en' ? 'Upload receipt photo or PDF invoice for expense verification.' : 'Tải lên ảnh chụp hóa đơn hoặc file PDF chứng từ chi phí.'}
+                folder="mycropdiary/expenses"
+                accept="image/*,application/pdf"
+                disabled={submittingUpdate}
               />
             </div>
 

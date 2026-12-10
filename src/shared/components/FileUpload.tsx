@@ -381,14 +381,12 @@ export function FileUpload({
         </div>
       )}
 
-      {/* Hidden input type="url" for automated tests and programmatic compatibility */}
+      {/* Hidden input for automated tests and programmatic compatibility (must NOT be type="url" because multi-file values are JSON arrays and break HTML5 form submit) */}
       <input
-        type="url"
+        type="hidden"
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        tabIndex={-1}
         aria-hidden="true"
-        style={{ display: 'none' }}
       />
 
       {uploadError && <small className="field-error" style={{ display: 'block', marginTop: '6px' }}>{uploadError}</small>}

@@ -1,6 +1,7 @@
 import { Button } from '../../../shared/components/Button';
 import { Icon } from '../../../shared/components/Icon';
 import { Modal } from '../../../shared/components/Modal';
+import { FileUpload } from '../../../shared/components/FileUpload';
 
 import { useState, useEffect, useRef } from 'react';
 import type { Block, BlockConditionObservation, RecordConditionFormValues } from '../types';
@@ -209,22 +210,16 @@ export function RecordConditionModal({
             </div>
           </div>
 
-          <div className="structured-field-card" style={{ marginBottom: 0 }}>
-            <div className="structured-field-header">
-              <label htmlFor="cond-img-input" className="structured-field-label">
-                {lang === 'en' ? 'Evidence Image URL' : 'Đường dẫn hình ảnh minh chứng'}
-              </label>
-              <label htmlFor="cond-img-input" className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</label>
-            </div>
-            <div className="form-field" style={{ marginBottom: 0 }}>
-              <input className="ui-input"
-                id="cond-img-input"
-                type="url"
-                placeholder="https://..."
-                value={values.imageUrl}
-                onChange={(e) => setValues({ ...values, imageUrl: e.target.value })}
-              />
-            </div>
+          <div>
+            <FileUpload
+              value={values.imageUrl}
+              onChange={(url) => setValues({ ...values, imageUrl: url })}
+              label={lang === 'en' ? 'Evidence Image (Optional)' : 'Hình ảnh minh chứng (Tùy chọn)'}
+              hint={lang === 'en' ? 'Upload a field photo showing the current block condition.' : 'Tải lên ảnh chụp thực địa tình trạng hiện tại của lô trồng.'}
+              folder="mycropdiary/conditions"
+              accept="image/*"
+              disabled={loading}
+            />
           </div>
 
           <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>

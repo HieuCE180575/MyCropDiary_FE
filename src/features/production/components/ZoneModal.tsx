@@ -2,6 +2,7 @@ import { message, type TranslationMessage } from "../../../shared/i18n/translate
 import { Button } from '../../../shared/components/Button';
 import { Icon } from '../../../shared/components/Icon';
 import { Modal } from '../../../shared/components/Modal';
+import { FileUpload } from '../../../shared/components/FileUpload';
 
 import { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '../../../shared/i18n/LanguageContext';
@@ -297,22 +298,16 @@ export function ZoneModal({
             </div>
           </div>
 
-          <div className="structured-field-card" style={{ marginBottom: 0 }}>
-            <div className="structured-field-header">
-              <label htmlFor="zone-image-input" className="structured-field-label">
-                {lang === 'en' ? 'Map / Field Image URL' : 'Đường dẫn ảnh sơ đồ / thực địa'}
-              </label>
-              <label htmlFor="zone-image-input" className="structured-field-badge">{lang === 'en' ? 'Optional' : 'Tùy chọn'}</label>
-            </div>
-            <div className="form-field" style={{ marginBottom: 0 }}>
-              <input className="ui-input"
-                id="zone-image-input"
-                type="url"
-                placeholder="https://..."
-                value={values.imageUrl}
-                onChange={(e) => setValues({ ...values, imageUrl: e.target.value })}
-              />
-            </div>
+          <div>
+            <FileUpload
+              value={values.imageUrl}
+              onChange={(url) => setValues({ ...values, imageUrl: url })}
+              label={lang === 'en' ? 'Map / Field Image (Optional)' : 'Ảnh sơ đồ / thực địa (Tùy chọn)'}
+              hint={lang === 'en' ? 'Upload a map or field photo of this production zone.' : 'Tải lên ảnh sơ đồ hoặc ảnh thực địa của khu vực sản xuất.'}
+              folder="mycropdiary/zones"
+              accept="image/*"
+              disabled={loading}
+            />
           </div>
 
           <div className="confirm-dialog-actions" style={{ marginTop: '8px' }}>

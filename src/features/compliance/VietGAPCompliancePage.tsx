@@ -2245,9 +2245,16 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
                   </div>
                 </div>
 
-                <div className="structured-field-card">
-                  <label htmlFor="water-modal-image" className="structured-field-label">{lang === 'en' ? 'Evidence Image URL' : 'Đường dẫn ảnh minh chứng'}</label>
-                  <input id="water-modal-image" className="ui-input" type="url" placeholder="https://..." value={waterImageUrl} disabled={savingAssessment} onChange={e => setWaterImageUrl(e.target.value)} />
+                <div>
+                  <FileUpload
+                    value={waterImageUrl}
+                    onChange={setWaterImageUrl}
+                    label={lang === 'en' ? 'Evidence Image (Optional)' : 'Ảnh minh chứng (Tùy chọn)'}
+                    hint={lang === 'en' ? 'Upload a field photo of the water source or sampling point.' : 'Tải lên ảnh chụp thực địa nguồn nước hoặc điểm lấy mẫu.'}
+                    folder="mycropdiary/assessments/water"
+                    accept="image/*"
+                    disabled={savingAssessment}
+                  />
                 </div>
                 <div>
                   <FileUpload

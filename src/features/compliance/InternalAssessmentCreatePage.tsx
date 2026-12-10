@@ -209,6 +209,7 @@ export function InternalAssessmentCreatePage() {
                               type="number"
                               min="0"
                               max={c.maxScore}
+                              step="any"
                               value={conductForm.itemScores[c.criterionId]?.score ?? c.maxScore}
                               onChange={(e) => {
                                 const val = Number(e.target.value);
@@ -296,6 +297,11 @@ export function InternalAssessmentCreatePage() {
                       ))
                     )}
                   </div>
+                  {assessmentError && (
+                    <p role="alert" className="form-error-banner" style={{ marginTop: 16, marginBottom: 0 }}>
+                      {assessmentError}
+                    </p>
+                  )}
                   <div className="confirm-actions" style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--color-border)' }}>
                     <Button className={'ui-cancel-button'} variant="secondary" onClick={() => navigate('/internal-criteria')}>
                       {(lang === 'en' ? "Cancel" : "Hủy")}
