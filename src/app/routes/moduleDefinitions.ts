@@ -103,6 +103,16 @@ export const moduleDefinitions: ModuleDefinition[] = [
     "description": "View zones and manage blocks. Farm owners can create and delete zones."
   },
   {
+    "key": "equipment",
+    "path": "equipment",
+    "title": "Equipment & Maintenance",
+    "ucRange": "UC-46",
+    "group": "farm",
+    "access": "farm",
+    "icon": "wrench",
+    "description": "Manage farm sprayers, scales, irrigation equipment, calibration, and sanitation logs."
+  },
+  {
     "key": "seasons",
     "path": "crop-seasons",
     "title": "Crop Seasons",
@@ -213,6 +223,26 @@ export const moduleDefinitions: ModuleDefinition[] = [
     "description": "Record and update internal training sessions and worker certifications."
   },
   {
+    "key": "waste",
+    "path": "waste",
+    "title": "Hazardous Waste",
+    "ucRange": "VietGAP 4.8",
+    "group": "compliance",
+    "access": "farm",
+    "icon": "trash",
+    "description": "Record triple-rinsed pesticide containers, hazardous waste collection, and handover receipts."
+  },
+  {
+    "key": "complaints",
+    "path": "complaints",
+    "title": "Complaints & Recall",
+    "ucRange": "VietGAP 4.10",
+    "group": "compliance",
+    "access": "farm",
+    "icon": "message",
+    "description": "Track customer complaints linked to harvest lot codes and manage product recalls."
+  },
+  {
     "key": "reports",
     "path": "reports",
     "title": "Production Reports",
@@ -241,6 +271,16 @@ export const moduleDefinitions: ModuleDefinition[] = [
     "access": "owner",
     "icon": "box",
     "description": "Record, search, and update procurement logs for agricultural inputs."
+  },
+  {
+    "key": "warehouses",
+    "path": "warehouses",
+    "title": "Warehouses & Inventory",
+    "ucRange": "UC-32–33",
+    "group": "operations",
+    "access": "owner",
+    "icon": "box",
+    "description": "Manage farm storage warehouses, monitor real-time material stock levels, and reorder thresholds."
   },
   {
     "key": "expenses",

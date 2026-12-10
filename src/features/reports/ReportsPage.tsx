@@ -1,11 +1,6 @@
-import { TabList, tabPanelProps } from '../../shared/components/TabList';
 import { PageHeading } from '../../shared/components/PageHeading';
 import { Button } from '../../shared/components/Button';
 import { Icon } from '../../shared/components/Icon';
-import { InputPurchasesPage } from '../operations/InputPurchasesPage';
-import { SuppliersPage } from '../operations/SuppliersPage';
-import { ExpensesPage } from '../operations/ExpensesPage';
-import { WarehouseInventoryPage } from '../inventory/WarehouseInventoryPage';
 
 
 import { formatNumber as displayNumber, formatCurrency as displayCurrency } from '../../shared/format/formatters';
@@ -20,17 +15,12 @@ import {
   FarmReportResp,
   CropSeasonReportResp,
 } from './reportService';
-import { BanknoteArrowDown, ChartNoAxesCombined, Download, ReceiptText, Warehouse, Houses, FileCheck } from 'lucide-react';
+import { Download, FileCheck } from 'lucide-react';
 import { VietGapReportExportModal } from './VietGapReportExportModal';
 
-interface ReportsPageProps {
-  initialTab?: 'reports' | 'expenses' | 'purchases' | 'suppliers' | 'warehouses';
-}
-
-export function ReportsPage({ initialTab = 'reports' }: ReportsPageProps) {
+export function ReportsPage() {
   const { lang, t: translate } = useLanguage();
   const { selectedFarm } = useFarmWorkspace();
-  const [activeTab, setActiveTab] = useState<'reports' | 'expenses' | 'purchases' | 'suppliers' | 'warehouses'>(initialTab);
 
   const [farmReport, setFarmReport] = useState<FarmReportResp | null>(null);
   const [loadingReport, setLoadingReport] = useState(false);
@@ -83,8 +73,8 @@ export function ReportsPage({ initialTab = 'reports' }: ReportsPageProps) {
 
   return (
     <section className="reports-page">
-      <PageHeading title={<>{(lang === 'en' ? "Production Reports & Financial Management" : "Báo cáo sản xuất & Quản trị tài chính")}</>} description={<>
-        {(lang === 'en' ? "Summarize farming data, input costs, inventory, and material suppliers for farm " : "Tổng hợp dữ liệu canh tác, hạch toán chi phí đầu vào, quản trị kho và theo dõi nhà cung cấp vật tư trang trại ")} {selectedFarm?.farmName || ''}
+      <PageHeading title={<>{(lang === 'en' ? "Production Reports & VietGAP Dossier" : "Báo cáo sản xuất & Hồ sơ VietGAP")}</>} description={<>
+        {(lang === 'en' ? "Summarize seasonal yields, input costs, and export VietGAP A4 PDF dossiers for farm " : "Tổng hợp sản lượng mùa vụ, cơ cấu chi phí và xuất hồ sơ báo cáo VietGAP chuẩn A4 cho trang trại ")} {selectedFarm?.farmName || ''}
       </>}><div style={{ display: 'flex', gap: '10px' }}>
           <Button
             type="button"
@@ -101,17 +91,7 @@ export function ReportsPage({ initialTab = 'reports' }: ReportsPageProps) {
           </Button>
         </div></PageHeading>
 
-      <TabList idPrefix="reports" label={lang === 'en' ? 'Report sections' : 'Các mục báo cáo'}
-        value={activeTab} onChange={setActiveTab} items={[
-          { value: 'reports', label: <> <ChartNoAxesCombined size={20} strokeWidth={2} /> {(lang === 'en' ? "Seasonal production reports" : "Báo cáo sản xuất mùa vụ")}</> },
-          { value: 'warehouses', label: <> <Warehouse size={20} strokeWidth={2} /> {(lang === 'en' ? "Warehouses & Material inventory" : "Kho hàng & Tồn kho vật tư")}</> },
-          { value: 'expenses', label: <> <BanknoteArrowDown size={20} strokeWidth={2} /> {(lang === 'en' ? "Production costs" : "Chi phí sản xuất")}</> },
-          { value: 'purchases', label: <> <ReceiptText size={20} strokeWidth={1.5} /> {(lang === 'en' ? "Material purchase invoices" : "Hóa đơn mua vật tư")}</> },
-          { value: 'suppliers', label: <> <Houses size={20} strokeWidth={1.5} /> {(lang === 'en' ? "Supplier directory" : "Danh bạ nhà cung cấp")}</> },
-        ]} />
-
-      {activeTab === 'reports' && (
-        <div {...tabPanelProps('reports', 'reports')} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Season Selector Filter */}
           <div className="panel" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -270,16 +250,7 @@ export function ReportsPage({ initialTab = 'reports' }: ReportsPageProps) {
               )}
             </>
           )}
-        </div>
-      )}
-
-      {activeTab === 'warehouses' && <div {...tabPanelProps('reports', 'warehouses')}><WarehouseInventoryPage embedded /></div>}
-
-      {activeTab === 'expenses' && <div {...tabPanelProps('reports', 'expenses')}><ExpensesPage embedded /></div>}
-
-      {activeTab === 'purchases' && <div {...tabPanelProps('reports', 'purchases')}><InputPurchasesPage embedded /></div>}
-
-      {activeTab === 'suppliers' && <div {...tabPanelProps('reports', 'suppliers')}><SuppliersPage embedded /></div>}
+      </div>
 
       {selectedFarm && (
         <VietGapReportExportModal

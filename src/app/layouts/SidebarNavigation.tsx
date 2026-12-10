@@ -6,10 +6,10 @@ import type { ModuleDefinition } from '../../shared/types/module';
 
 const sidebarGroups = [
   { id: 'overview', title: 'Dashboard', keys: ['dashboard'] },
-  { id: 'farm', title: 'Farm Setup', keys: ['farm', 'members', 'production'] },
-  { id: 'supplies', title: 'Material Preparation', keys: ['suppliers', 'purchases'] },
+  { id: 'farm', title: 'Farm Setup', keys: ['farm', 'members', 'production', 'equipment'] },
   { id: 'cultivation', title: 'Cultivation', keys: ['seasons', 'tasks', 'activities', 'materials', 'harvests'] },
-  { id: 'compliance', title: 'VietGAP Compliance', keys: ['checklists', 'internal-criteria', 'standards', 'environment', 'training'] },
+  { id: 'supplies', title: 'Supplies & Inventory', keys: ['suppliers', 'purchases', 'warehouses'] },
+  { id: 'compliance', title: 'VietGAP Compliance', keys: ['checklists', 'internal-criteria', 'standards', 'environment', 'training', 'waste', 'complaints'] },
   { id: 'reports', title: 'Costs & Reports', keys: ['expenses', 'reports'] },
   { id: 'knowledge', title: 'Knowledge & AI', keys: ['knowledge', 'ai', 'ai-history', 'ai-feedback', 'ai-drafts'] },
   { id: 'account', title: 'Account', keys: ['profile', 'logout'] },
