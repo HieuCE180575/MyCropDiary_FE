@@ -41,7 +41,7 @@ import {
 } from './cropSeasonService';
 import { fetchZonesByFarm, fetchBlocks } from '../production/zoneBlockService';
 import type { Zone, Block } from '../production/types';
-import { getFarmStaffList, type FarmStaffRecord } from '../staff/staffService';
+import { getFarmWorkersApi, type FarmWorkerResp } from '../staff/staffService';
 import '../../styles/tasks.css';
 
 export function TasksPage() {
@@ -66,7 +66,7 @@ export function TasksPage() {
   const [seasonBlocks, setSeasonBlocks] = useState<CropSeasonBlockResp[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
-  const [staffList, setStaffList] = useState<FarmStaffRecord[]>([]);
+  const [workerList, setWorkerList] = useState<FarmWorkerResp[]>([]);
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -109,14 +109,14 @@ export function TasksPage() {
   const loadDropdownOptions = async () => {
     if (!farmId) return;
     try {
-      const [seasonsData, zonesData, staffData] = await Promise.all([
+      const [seasonsData, zonesData, workersData] = await Promise.all([
         fetchCropSeasonsByFarm(farmId).catch(() => []),
         fetchZonesByFarm(farmId).catch(() => []),
-        getFarmStaffList(farmId).catch(() => []),
+        getFarmWorkersApi(farmId).catch(() => []),
       ]);
       setSeasons(seasonsData);
       setZones(zonesData);
-      setStaffList(staffData);
+      setWorkerList(workersData);
     } catch {
       // ignore
     }
@@ -195,7 +195,10 @@ export function TasksPage() {
     setFormTaskType('Crop Care');
     setFormPriority('normal');
     setFormStatus('planned');
-    setFormSeasonId(seasons.length > 0 ? seasons[0].cropSeasonId : '');
+    const firstOpenSeason = seasons.find((s) =>
+      ['active', 'planned'].includes((s.seasonStatus || '').toLowerCase())
+    );
+    setFormSeasonId(firstOpenSeason ? firstOpenSeason.cropSeasonId : '');
     setFormZoneId('');
     setFormBlockId('');
     setFormWorkerIds([]);
@@ -978,7 +981,11 @@ export function TasksPage() {
               <select className="ui-select"
                 id="task-block"
                 value={formBlockId}
-                disabled={seasonBlocks.length === 0 && (!formZoneId || blocks.length === 0)}
+                disabled={
+                  (formZoneId
+                    ? seasonBlocks.filter((sb) => sb.zoneId === Number(formZoneId)).length === 0 && blocks.length === 0
+                    : seasonBlocks.length === 0)
+                }
                 onChange={(e) => {
                   const val = e.target.value ? Number(e.target.value) : '';
                   setFormBlockId(val);
@@ -989,18 +996,24 @@ export function TasksPage() {
                 }}
               >
                 <option value="">{(lang === 'en' ? "Select block" : "Chọn plot đất")}</option>
-                {seasonBlocks.length > 0
-                  ? seasonBlocks.map((sb) => (
-                    <option key={sb.blockId} value={sb.blockId}>
-                      {sb.blockName} ({sb.zoneName || `Khu`} · {sb.plantedArea ?? sb.blockArea}{' '}
-                      {translate(sb.areaUnit || 'm²')})
-                    </option>
-                  ))
-                  : blocks.map((b) => (
+                {(() => {
+                  const matchingSeasonBlocks = formZoneId
+                    ? seasonBlocks.filter((sb) => sb.zoneId === Number(formZoneId))
+                    : seasonBlocks;
+                  if (matchingSeasonBlocks.length > 0) {
+                    return matchingSeasonBlocks.map((sb) => (
+                      <option key={sb.blockId} value={sb.blockId}>
+                        {sb.blockName} ({sb.zoneName || `Khu`} · {sb.plantedArea ?? sb.blockArea}{' '}
+                        {translate(sb.areaUnit || 'm²')})
+                      </option>
+                    ));
+                  }
+                  return blocks.map((b) => (
                     <option key={b.blockId} value={b.blockId}>
                       {b.blockName}
                     </option>
-                  ))}
+                  ));
+                })()}
               </select>
             </div>
 
@@ -1047,16 +1060,16 @@ export function TasksPage() {
                   gap: '8px',
                 }}
               >
-                {staffList.length === 0 ? (
+                {workerList.length === 0 ? (
                   <span style={{ color: 'var(--color-muted)', fontSize: '13px' }}>
-                    {(lang === 'en' ? "The farm has no staff. Add staff under \"Labor & Staff\"." : "Chưa có nhân sự trong trang trại. Hãy thêm nhân sự at mục \"Người lao động\".")}
+                    {(lang === 'en' ? "The farm has no workers/staff. Add them under \"Labor & Staff\"." : "Chưa có nhân sự/công nhân trong trang trại. Hãy thêm tại mục \"Người lao động\".")}
                   </span>
                 ) : (
-                  staffList.map((s) => {
-                    const isChecked = formWorkerIds.includes(s.farmMemberId);
+                  workerList.map((w) => {
+                    const isChecked = formWorkerIds.includes(w.workerId);
                     return (
                       <label
-                        key={s.farmMemberId}
+                        key={w.workerId}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -1070,14 +1083,14 @@ export function TasksPage() {
                           checked={isChecked}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setFormWorkerIds([...formWorkerIds, s.farmMemberId]);
+                              setFormWorkerIds([...formWorkerIds, w.workerId]);
                             } else {
-                              setFormWorkerIds(formWorkerIds.filter((id) => id !== s.farmMemberId));
+                              setFormWorkerIds(formWorkerIds.filter((id) => id !== w.workerId));
                             }
                           }}
                         />
                         <span>
-                          <strong>{s.fullName}</strong> ({translate(s.roleLabel)})
+                          <strong>{w.fullName}</strong> ({translate(w.jobTitle || w.workerCode || 'Worker')})
                         </span>
                       </label>
                     );

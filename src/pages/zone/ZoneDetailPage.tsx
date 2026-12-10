@@ -14,6 +14,7 @@ import { BlockModal } from '../../features/production/components/BlockModal';
 import { BlockDetailModal } from '../../features/production/components/BlockDetailModal';
 import { AssignStaffModal } from '../../features/production/components/AssignStaffModal';
 import { RecordConditionModal } from '../../features/production/components/RecordConditionModal';
+import { RiskTypeSelector } from '../../features/production/components/RiskTypeSelector';
 
 import { formatDate as displayDate, formatDateTime as displayDateTime, formatNumber as displayNumber } from '../../shared/format/formatters';
 import { useEffect, useState, useMemo } from 'react';
@@ -882,29 +883,12 @@ export function ZoneDetailPage() {
                 <div className="structured-field-header">
                   <label htmlFor="zone-detail-page-control-4" className="structured-field-label">{(lang === 'en' ? "Risk type" : "Loại rủi ro")}</label>
                 </div>
-                <div className="form-field" style={{ marginBottom: 0 }}>
-                  <input id="zone-detail-page-control-4" className="ui-input"
-                    type="text"
-                    value={riskForm.riskType}
-                    disabled={riskModalMode === 'view'}
-                    onChange={(e) => setRiskForm({ ...riskForm, riskType: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="structured-field-card" style={{ marginBottom: 0 }}>
-                <div className="structured-field-header">
-                  <label htmlFor="zone-detail-page-control-5" className="structured-field-label">{(lang === 'en' ? "Previous findings" : "Phát hiện trước đây")}</label>
-                </div>
-                <div className="form-field" style={{ marginBottom: 0 }}>
-                  <textarea id="zone-detail-page-control-5" className="ui-textarea"
-                    rows={2}
-                    value={riskForm.priorFindings}
-                    disabled={riskModalMode === 'view'}
-                    onChange={(e) => setRiskForm({ ...riskForm, priorFindings: e.target.value })}
-                  />
-                </div>
+                <RiskTypeSelector
+                  id="zone-detail-page-control-4"
+                  value={riskForm.riskType}
+                  disabled={riskModalMode === 'view'}
+                  onChange={(val) => setRiskForm({ ...riskForm, riskType: val })}
+                />
               </div>
 
               <div className="structured-field-card" style={{ marginBottom: 0 }}>

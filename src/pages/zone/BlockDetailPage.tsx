@@ -15,6 +15,7 @@ import { CropCategoryCombobox } from '../../features/operations/CropCategoryComb
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { BlockModal } from '../../features/production/components/BlockModal';
 import { RecordConditionModal } from '../../features/production/components/RecordConditionModal';
+import { RiskTypeSelector } from '../../features/production/components/RiskTypeSelector';
 import { FarmGoongMap } from '../../features/farm-management/components/FarmGoongMap';
 
 
@@ -1679,29 +1680,12 @@ export function BlockDetailPage() {
                 <div className="structured-field-header">
                   <label htmlFor="block-detail-page-control-16" className="structured-field-label">{(lang === 'en' ? "Risk type" : "Loại rủi ro")}</label>
                 </div>
-                <div className="form-field" style={{ marginBottom: 0 }}>
-                  <input id="block-detail-page-control-16" className="ui-input"
-                    type="text"
-                    value={riskForm.riskType}
-                    disabled={riskModalMode === 'view'}
-                    onChange={(e) => setRiskForm({ ...riskForm, riskType: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="structured-field-card" style={{ marginBottom: 0 }}>
-                <div className="structured-field-header">
-                  <label htmlFor="block-detail-page-control-17" className="structured-field-label">{(lang === 'en' ? "Previous findings" : "Phát hiện trước đây")}</label>
-                </div>
-                <div className="form-field" style={{ marginBottom: 0 }}>
-                  <textarea id="block-detail-page-control-17" className="ui-textarea"
-                    rows={2}
-                    value={riskForm.priorFindings}
-                    disabled={riskModalMode === 'view'}
-                    onChange={(e) => setRiskForm({ ...riskForm, priorFindings: e.target.value })}
-                  />
-                </div>
+                <RiskTypeSelector
+                  id="block-detail-page-control-16"
+                  value={riskForm.riskType}
+                  disabled={riskModalMode === 'view'}
+                  onChange={(val) => setRiskForm({ ...riskForm, riskType: val })}
+                />
               </div>
 
               <div className="structured-field-card" style={{ marginBottom: 0 }}>
