@@ -1,5 +1,5 @@
 import type { FarmInvitation } from '../../features/staff/staffService';
-import type { NotificationItem } from '../../features/notifications/notificationService';
+import { localizeNotification, type NotificationItem } from '../../features/notifications/notificationService';
 import { Icon } from '../../shared/components/Icon';
 import '../../styles/notification.css';
 
@@ -105,7 +105,9 @@ export function NotificationPopover({
           {loading && notifications.length === 0 ? (
             <p className="notif-empty">{en ? 'Loading...' : 'Đang tải...'}</p>
           ) : (
-            notifications.map((n) => (
+            notifications.map((n) => {
+              const localized = localizeNotification(n, lang);
+              return (
               <button
                 key={n.id}
                 type="button"
@@ -116,8 +118,8 @@ export function NotificationPopover({
                   <Icon name={n.notificationType === 'FARM_REGISTRATION' ? 'leaf' : 'bell'} size={16} />
                 </span>
                 <span className="notif-item-content">
-                  <strong>{n.title}</strong>
-                  <span className="notif-message">{n.message}</span>
+                  <strong>{localized.title}</strong>
+                  <span className="notif-message">{localized.message}</span>
                   <time dateTime={n.createdAt}>
                     {new Date(n.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN', {
                       dateStyle: 'short',
@@ -127,7 +129,8 @@ export function NotificationPopover({
                 </span>
                 {!n.isRead && <span className="notif-dot" aria-label={en ? 'Unread' : 'Chưa đọc'} />}
               </button>
-            ))
+              );
+            })
           )}
         </section>
 

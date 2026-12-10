@@ -664,6 +664,53 @@ export async function deleteSoilAssessmentApi(assessmentId: number): Promise<voi
 // UC-20.1: Water Assessment APIs (Backend-linked)
 // ==========================================
 
+export interface WaterSourceBackendResp {
+  waterSourceId: number;
+  farmId?: number | null;
+  sourceName: string;
+  sourceType?: string | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  assessmentCount?: number;
+  createdAt?: string | null;
+}
+
+export interface WaterSourcePayload {
+  sourceName: string;
+  sourceType?: string;
+  description?: string;
+  imageUrl?: string;
+}
+
+export async function fetchFarmWaterSourcesApi(farmId: number): Promise<WaterSourceBackendResp[]> {
+  return await request<WaterSourceBackendResp[]>(`/farms/${farmId}/water-sources`);
+}
+
+export async function createWaterSourceApi(farmId: number, payload: WaterSourcePayload): Promise<WaterSourceBackendResp> {
+  const data = await request<WaterSourceBackendResp>(`/farms/${farmId}/water-sources`, {
+    method: 'POST',
+    data: payload,
+  });
+  notifyDataChanged('/production/water', 'POST');
+  return data;
+}
+
+export async function updateWaterSourceApi(waterSourceId: number, payload: WaterSourcePayload): Promise<WaterSourceBackendResp> {
+  const data = await request<WaterSourceBackendResp>(`/water-sources/${waterSourceId}`, {
+    method: 'PUT',
+    data: payload,
+  });
+  notifyDataChanged('/production/water', 'PUT');
+  return data;
+}
+
+export async function deleteWaterSourceApi(waterSourceId: number): Promise<void> {
+  await request<void>(`/water-sources/${waterSourceId}`, {
+    method: 'DELETE',
+  });
+  notifyDataChanged('/production/water', 'DELETE');
+}
+
 export interface WaterAssessmentBackendResp {
   assessmentId: number;
   waterSourceId?: number | null;

@@ -7,6 +7,7 @@ import { TabList, tabPanelProps } from '../../shared/components/TabList';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { PageHeading } from '../../shared/components/PageHeading';
 import { Button } from '../../shared/components/Button';
+import { FileUpload } from '../../shared/components/FileUpload';
 import { Modal } from '../../shared/components/Modal';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../shared/components/Icon';
@@ -1925,18 +1926,28 @@ export function BlockDetailPage() {
                       <option value="KHONG_DAT">{lang === 'en' ? 'Non-compliant' : 'Không đạt'}</option>
                     </select>
                   </div>
-                  {([
-                    ['imageUrl', lang === 'en' ? 'Evidence Image URL' : 'Đường dẫn ảnh minh chứng'],
-                    ['labTestReportUrl', lang === 'en' ? 'Laboratory Report URL' : 'Đường dẫn báo cáo kiểm nghiệm'],
-                  ] as const).map(([field, label]) => (
-                    <div className="structured-field-card" key={field}>
-                      <div className="structured-field-header">
-                        <label htmlFor={`soil-${field}`} className="structured-field-label">{label}</label>
-                      </div>
-                      <input id={`soil-${field}`} className="ui-input" type="url" placeholder="https://..."
-                        value={soilForm[field]} onChange={e => setSoilForm({ ...soilForm, [field]: e.target.value })} />
-                    </div>
-                  ))}
+                  <div>
+                    <FileUpload
+                      value={soilForm.imageUrl}
+                      onChange={(url) => setSoilForm((prev) => ({ ...prev, imageUrl: url }))}
+                      label={lang === 'en' ? 'Soil Sample Evidence Image (Optional)' : 'Ảnh minh chứng mẫu đất (Tùy chọn)'}
+                      hint={lang === 'en' ? 'Upload a photo of the soil sample or block area.' : 'Tải lên ảnh chụp thực tế mẫu đất hoặc khu vực lấy mẫu.'}
+                      folder="mycropdiary/assessments/soil"
+                      accept="image/*"
+                      disabled={savingSoil}
+                    />
+                  </div>
+                  <div>
+                    <FileUpload
+                      value={soilForm.labTestReportUrl}
+                      onChange={(url) => setSoilForm((prev) => ({ ...prev, labTestReportUrl: url }))}
+                      label={lang === 'en' ? 'Laboratory Test Report (PDF/Photo)' : 'Phiếu kết quả kiểm nghiệm phòng Lab (PDF/Ảnh)'}
+                      hint={lang === 'en' ? 'Upload accredited lab report document for VietGAP verification.' : 'Tải lên phiếu phân tích thổ nhưỡng từ phòng Lab để đối soát tiêu chuẩn VietGAP.'}
+                      folder="mycropdiary/assessments/soil"
+                      accept="application/pdf,image/*"
+                      disabled={savingSoil}
+                    />
+                  </div>
                 </>
               )}
               {soilModalMode === 'view' && (

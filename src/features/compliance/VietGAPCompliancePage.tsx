@@ -17,12 +17,17 @@ import {
   fetchSoilAssessmentDetailsApi,
   fetchFarmWaterAssessmentHistoryApi,
   fetchWaterAssessmentDetailsApi,
+  fetchFarmWaterSourcesApi,
+  createWaterSourceApi,
+  updateWaterSourceApi,
+  deleteWaterSourceApi,
   createSoilAssessmentApi,
   createWaterAssessmentApi,
   fetchBlocks,
   ZoneRiskBackendResp,
   SoilAssessmentBackendResp,
   WaterAssessmentBackendResp,
+  WaterSourceBackendResp,
 } from '../production/zoneBlockService';
 import type { Block } from '../production/types';
 import { FileUpload } from '../../shared/components/FileUpload';
@@ -64,7 +69,18 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
   const [farmRisks, setFarmRisks] = useState<ZoneRiskBackendResp[]>([]);
   const [farmSoils, setFarmSoils] = useState<SoilAssessmentBackendResp[]>([]);
   const [farmWaters, setFarmWaters] = useState<WaterAssessmentBackendResp[]>([]);
-  const [envSubTab, setEnvSubTab] = useState<'risks' | 'soils' | 'waters'>('risks');
+  const [farmWaterSources, setFarmWaterSources] = useState<WaterSourceBackendResp[]>([]);
+  const [wsModalOpen, setWsModalOpen] = useState(false);
+  const [editingWaterSource, setEditingWaterSource] = useState<WaterSourceBackendResp | null>(null);
+  const [wsName, setWsName] = useState('');
+  const [wsType, setWsType] = useState('Nước ngầm');
+  const [wsDesc, setWsDesc] = useState('');
+  const [savingWaterSource, setSavingWaterSource] = useState(false);
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [waterSourceToDelete, setWaterSourceToDelete] = useState<WaterSourceBackendResp | null>(null);
+  const [deletingWaterSource, setDeletingWaterSource] = useState(false);
+  const [wsDeleteError, setWsDeleteError] = useState<string | null>(null);
+  const [envSubTab, setEnvSubTab] = useState<'risks' | 'soils' | 'waterSources' | 'waters'>('risks');
   const [selectedEnvWater, setSelectedEnvWater] = useState<WaterAssessmentBackendResp | null>(null);
   const [selectedEnvRisk, setSelectedEnvRisk] = useState<ZoneRiskBackendResp | null>(null);
   const [selectedEnvSoil, setSelectedEnvSoil] = useState<SoilAssessmentBackendResp | null>(null);
@@ -90,7 +106,8 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
 
   // Form state: Water Assessment
   const [waterBlockId, setWaterBlockId] = useState<number | ''>('');
-  const [waterSourceName, setWaterSourceName] = useState<string>('Nguồn nước ngầm trạm bơm A');
+  const [waterSourceMode, setWaterSourceMode] = useState<'existing' | 'custom'>('existing');
+  const [waterSourceName, setWaterSourceName] = useState<string>('');
   const [waterSourceType, setWaterSourceType] = useState<string>('Nước ngầm');
   const [waterPh, setWaterPh] = useState<number | ''>(6.8);
   const [waterTemp, setWaterTemp] = useState<number | ''>(26);
@@ -330,6 +347,9 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
         assessedAt: waterAssessedAt ? new Date(waterAssessedAt).toISOString() : new Date().toISOString(),
       });
       setFarmWaters((prev) => [created, ...prev]);
+      if (selectedFarm?.id) {
+        fetchFarmWaterSourcesApi(selectedFarm.id).then((sources) => setFarmWaterSources(sources || [])).catch(() => {});
+      }
       setIsCreateWaterModalOpen(false);
       setWaterNotes('');
       setWaterLabReportUrl('');
@@ -338,6 +358,70 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
       setAssessmentError(err instanceof Error ? err.message : 'Không lưu được phiếu đánh giá nước');
     } finally {
       setSavingAssessment(false);
+    }
+  };
+
+  const openCreateWaterSourceModal = () => {
+    setEditingWaterSource(null);
+    setWsName('');
+    setWsType('Nước ngầm');
+    setWsDesc('');
+    setWsError(null);
+    setWsModalOpen(true);
+  };
+
+  const openEditWaterSourceModal = (ws: WaterSourceBackendResp) => {
+    setEditingWaterSource(ws);
+    setWsName(ws.sourceName || '');
+    setWsType(ws.sourceType || 'Nước ngầm');
+    setWsDesc(ws.description || '');
+    setWsError(null);
+    setWsModalOpen(true);
+  };
+
+  const handleSaveWaterSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarm?.id || savingWaterSource || !wsName.trim()) return;
+    setSavingWaterSource(true);
+    setWsError(null);
+    try {
+      const payload = {
+        sourceName: wsName.trim(),
+        sourceType: wsType.trim() || undefined,
+        description: wsDesc.trim() || undefined,
+      };
+      if (editingWaterSource) {
+        await updateWaterSourceApi(editingWaterSource.waterSourceId, payload);
+      } else {
+        await createWaterSourceApi(selectedFarm.id, payload);
+      }
+      const [sources, waters] = await Promise.all([
+        fetchFarmWaterSourcesApi(selectedFarm.id).catch(() => farmWaterSources),
+        fetchFarmWaterAssessmentHistoryApi(selectedFarm.id).catch(() => farmWaters),
+      ]);
+      setFarmWaterSources(sources || []);
+      setFarmWaters(waters || []);
+      setWsModalOpen(false);
+    } catch (err) {
+      setWsError(err instanceof Error ? err.message : (lang === 'en' ? 'Unable to save water source.' : 'Không thể lưu nguồn nước.'));
+    } finally {
+      setSavingWaterSource(false);
+    }
+  };
+
+  const handleDeleteWaterSource = async (ws: WaterSourceBackendResp) => {
+    if (!selectedFarm?.id || deletingWaterSource) return;
+    setDeletingWaterSource(true);
+    setWsDeleteError(null);
+    try {
+      await deleteWaterSourceApi(ws.waterSourceId);
+      setFarmWaterSources((prev) => prev.filter((item) => item.waterSourceId !== ws.waterSourceId));
+      setWaterSourceToDelete(null);
+    } catch (err) {
+      setWsDeleteError(err instanceof Error ? err.message : (lang === 'en' ? 'Unable to delete water source.' : 'Không thể xóa nguồn nước.'));
+      setWaterSourceToDelete(null);
+    } finally {
+      setDeletingWaterSource(false);
     }
   };
 
@@ -352,15 +436,23 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
         fetchFarmSoilAssessmentHistoryApi(selectedFarm.id).catch(err => { if (!cancelled) setSoilEnvError(err instanceof Error ? err.message : (lang === 'en' ? 'Unable to load soil assessments.' : 'Không tải được đánh giá đất.')); return []; }),
         fetchFarmWaterAssessmentHistoryApi(selectedFarm.id).catch(() => []),
         fetchBlocks(selectedFarm.id).catch(() => []),
-      ]).then(([risks, soils, waters, blocks]) => {
+        fetchFarmWaterSourcesApi(selectedFarm.id).catch(() => []),
+      ]).then(([risks, soils, waters, blocks, waterSources]) => {
         if (cancelled) return;
         setFarmRisks(risks || []);
         setFarmSoils(soils || []);
         setFarmWaters(waters || []);
         setFarmBlocks(blocks || []);
+        setFarmWaterSources(waterSources || []);
         if (blocks && blocks.length > 0) {
           setSoilBlockId((prev) => prev || blocks[0].blockId);
           setWaterBlockId((prev) => prev || blocks[0].blockId);
+        }
+        if (waterSources && waterSources.length > 0) {
+          setWaterSourceName((prev) => prev || waterSources[0].sourceName);
+          if (waterSources[0].sourceType) {
+            setWaterSourceType((prev) => prev || waterSources[0].sourceType || 'Nước ngầm');
+          }
         }
       }).finally(() => {
         if (!cancelled) setLoadingEnv(false);
@@ -372,6 +464,16 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
   return (
     <section className="vietgap-compliance-page">
       {trainingDeleteError && <DeleteErrorToast text={trainingDeleteError} onClose={() => setTrainingDeleteError(null)} />}
+      {wsDeleteError && <DeleteErrorToast text={wsDeleteError} onClose={() => setWsDeleteError(null)} />}
+      <ConfirmDialog open={Boolean(waterSourceToDelete)}
+        title={lang === 'en' ? 'Delete water source' : 'Xóa nguồn nước'}
+        tone="danger" loading={deletingWaterSource}
+        confirmLabel={lang === 'en' ? 'Delete' : 'Xóa nguồn nước'}
+        onClose={() => { if (!deletingWaterSource) setWaterSourceToDelete(null); }}
+        onConfirm={() => { if (waterSourceToDelete) void handleDeleteWaterSource(waterSourceToDelete); }}>
+        <p>{lang === 'en' ? 'Are you sure you want to delete water source ' : 'Bạn có chắc chắn muốn xóa nguồn nước '}
+          <strong>{waterSourceToDelete?.sourceName}</strong>?</p>
+      </ConfirmDialog>
       <ConfirmDialog open={Boolean(trainingToDelete)}
         title={lang === 'en' ? 'Delete training record' : 'Xóa hồ sơ đào tạo'}
         tone="danger" loading={deletingTraining}
@@ -870,6 +972,7 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
                 items={[
                   { value: 'risks', label: <>{(lang === 'en' ? "Production area risks" : "Rủi ro vùng sản xuất")}</> },
                   { value: 'soils', label: <>{(lang === 'en' ? "Block soil assessments" : "Đánh giá thổ nhưỡng lô đất")}</> },
+                  { value: 'waterSources', label: <>{(lang === 'en' ? "Farm water sources" : "Nguồn nước trang trại")}</> },
                   { value: 'waters', label: <>{(lang === 'en' ? "Water assessments" : "Đánh giá nguồn nước")}</> },
                 ]}
               />
@@ -947,6 +1050,107 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
               </div>
             )}
 
+            {/* SubTab 2b: Farm Water Sources (Full CRUD) */}
+            {envSubTab === 'waterSources' && (
+              <div {...tabPanelProps('vietgap-environment', 'waterSources')}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a' }}>
+                      {lang === 'en' ? 'Farm irrigation water sources' : 'Danh mục nguồn nước tưới trang trại'}
+                    </h3>
+                    <p style={{ margin: '2px 0 0', color: '#64748b', fontSize: '13px' }}>
+                      {lang === 'en' ? 'Manage declared water sources used across blocks and linked to water quality assessments' : 'Quản lý các nguồn nước tưới đã khai báo để liên kết khi ghi nhận mẫu đánh giá chất lượng nước'}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={openCreateWaterSourceModal}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '36px' }}
+                  >
+                    <Icon name="plus" size={15} />
+                    <span>{lang === 'en' ? 'Add Water Source' : 'Thêm nguồn nước'}</span>
+                  </Button>
+                </div>
+
+                {farmWaterSources.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '8px' }}>
+                    <p style={{ margin: 0, fontSize: '14px' }}>
+                      {lang === 'en' ? 'No water sources declared yet. Click "Add Water Source" to create one.' : 'Chưa có nguồn nước nào được khai báo. Bấm "Thêm nguồn nước" để tạo mới.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="ui-table-scroll table-responsive" tabIndex={0} style={{ overflowX: 'auto' }}>
+                    <table className="ui-data-table" style={{ width: '100%', fontSize: '13px' }}>
+                      <thead>
+                        <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                          <th scope="col" style={{ padding: '10px 12px' }}>{lang === 'en' ? 'Water source name' : 'Tên nguồn nước'}</th>
+                          <th scope="col" style={{ padding: '10px 12px' }}>{lang === 'en' ? 'Source type' : 'Phân loại'}</th>
+                          <th scope="col" style={{ padding: '10px 12px' }}>{lang === 'en' ? 'Description / Location' : 'Mô tả / Vị trí'}</th>
+                          <th scope="col" style={{ padding: '10px 12px' }}>{lang === 'en' ? 'Samples' : 'Số mẫu đã đo'}</th>
+                          <th scope="col" style={{ padding: '10px 12px', textAlign: 'right' }}>{lang === 'en' ? 'Actions' : 'Thao tác'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {farmWaterSources.map((ws) => {
+                          const rawType = (ws.sourceType || '').trim();
+                          const typeKey = rawType.toLowerCase();
+                          const localizedType =
+                            typeKey === 'groundwater' || typeKey === 'nước ngầm' ? (lang === 'en' ? 'Groundwater' : 'Nước ngầm') :
+                            typeKey === 'surface water' || typeKey === 'nước mặt' ? (lang === 'en' ? 'Surface water' : 'Nước mặt') :
+                            typeKey === 'tap water' || typeKey === 'nước thủy cục' ? (lang === 'en' ? 'Tap water' : 'Nước thủy cục') :
+                            typeKey === 'rainwater basin' || typeKey === 'bể lắng / nước mưa' ? (lang === 'en' ? 'Rainwater basin' : 'Bể lắng / Nước mưa') :
+                            (rawType || (lang === 'en' ? 'General' : 'Chung'));
+                          return (
+                            <tr key={ws.waterSourceId} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '10px 12px' }}>
+                                <strong style={{ color: '#0f172a' }}>{ws.sourceName.replace(/\s*#\d+\s*$/, '').trim()}</strong>
+                              </td>
+                              <td style={{ padding: '10px 12px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#0369a1', background: '#e0f2fe', padding: '3px 9px', borderRadius: '999px' }}>
+                                  {localizedType}
+                                </span>
+                              </td>
+                              <td style={{ padding: '10px 12px', color: '#475569', maxWidth: '360px' }}>
+                                {ws.description || (lang === 'en' ? 'Not updated' : 'Chưa cập nhật')}
+                              </td>
+                              <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>
+                                {ws.assessmentCount ?? 0} {lang === 'en' ? 'samples' : 'mẫu'}
+                              </td>
+                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                                <div className="table-action-btns" style={{ justifyContent: 'flex-end' }}>
+                                  <button
+                                    type="button"
+                                    className="table-icon-btn edit"
+                                    title={lang === 'en' ? 'Edit water source' : 'Sửa nguồn nước'}
+                                    aria-label={lang === 'en' ? 'Edit water source' : 'Sửa nguồn nước'}
+                                    onClick={() => openEditWaterSourceModal(ws)}
+                                  >
+                                    <Icon name="edit" size={16} />
+                                  </button>
+                                  {isOwner && (
+                                    <button
+                                      type="button"
+                                      className="table-icon-btn danger"
+                                      title={lang === 'en' ? 'Delete water source' : 'Xóa nguồn nước'}
+                                      aria-label={lang === 'en' ? 'Delete water source' : 'Xóa nguồn nước'}
+                                      onClick={() => setWaterSourceToDelete(ws)}
+                                    >
+                                      <Icon name="trash" size={16} />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
 {/* SubTab 3: Water Assessments */}
             {envSubTab === 'waters' && (
               <div {...tabPanelProps('vietgap-environment', 'waters')}>
@@ -962,6 +1166,14 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
                     variant="primary"
                     onClick={() => {
                       setAssessmentError(null);
+                      if (farmWaterSources.length > 0) {
+                        setWaterSourceMode('existing');
+                        setWaterSourceName(farmWaterSources[0].sourceName);
+                        if (farmWaterSources[0].sourceType) setWaterSourceType(farmWaterSources[0].sourceType);
+                      } else {
+                        setWaterSourceMode('custom');
+                        setWaterSourceName('');
+                      }
                       setIsCreateWaterModalOpen(true);
                     }}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '36px' }}
@@ -1826,18 +2038,52 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
                   <div className="structured-field-card" style={{ marginBottom: 0 }}>
-                    <label htmlFor="water-modal-name" className="structured-field-label">
+                    <label htmlFor="water-modal-source-select" className="structured-field-label">
                       {lang === 'en' ? 'Water Source Name' : 'Tên nguồn nước'} <span style={{ color: 'var(--color-danger)' }}>*</span>
                     </label>
-                    <input
-                      id="water-modal-name"
-                      type="text"
-                      required
-                      className="ui-input"
-                      value={waterSourceName}
-                      onChange={(e) => setWaterSourceName(e.target.value)}
-                      placeholder={lang === 'en' ? 'e.g. Groundwater Station A' : 'VD: Nước giếng khoan trạm bơm A'}
-                    />
+                    <select
+                      id="water-modal-source-select"
+                      className="ui-select"
+                      value={
+                        waterSourceMode === 'custom'
+                          ? '__CUSTOM__'
+                          : (farmWaterSources.find((ws) => ws.sourceName.toLowerCase() === waterSourceName.trim().toLowerCase())?.waterSourceId ?? '__CUSTOM__')
+                      }
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setWaterSourceMode('custom');
+                          setWaterSourceName('');
+                          return;
+                        }
+                        const picked = farmWaterSources.find((ws) => String(ws.waterSourceId) === e.target.value);
+                        if (picked) {
+                          setWaterSourceMode('existing');
+                          setWaterSourceName(picked.sourceName);
+                          if (picked.sourceType) setWaterSourceType(picked.sourceType);
+                        }
+                      }}
+                    >
+                      {farmWaterSources.map((ws) => (
+                        <option key={ws.waterSourceId} value={ws.waterSourceId}>
+                          {ws.sourceName.replace(/\s*#\d+\s*$/, '').trim()}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">
+                        {lang === 'en' ? '+ Enter a new water source...' : '+ Nhập nguồn nước mới...'}
+                      </option>
+                    </select>
+                    {(waterSourceMode === 'custom' || farmWaterSources.length === 0) && (
+                      <input
+                        id="water-modal-name"
+                        type="text"
+                        required
+                        className="ui-input"
+                        style={{ marginTop: '8px' }}
+                        value={waterSourceName}
+                        onChange={(e) => setWaterSourceName(e.target.value)}
+                        placeholder={lang === 'en' ? 'e.g. Zone D RO Borehole Well' : 'VD: Giếng khoan RO khu D'}
+                      />
+                    )}
                   </div>
 
                   <div className="structured-field-card" style={{ marginBottom: 0 }}>
@@ -1850,6 +2096,9 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
                       value={waterSourceType}
                       onChange={(e) => setWaterSourceType(e.target.value)}
                     >
+                      {waterSourceType && !['Nước ngầm', 'Nước mặt', 'Nước thủy cục', 'Bể lắng / Nước mưa'].includes(waterSourceType) && (
+                        <option value={waterSourceType}>{waterSourceType}</option>
+                      )}
                       <option value="Nước ngầm">{lang === 'en' ? 'Groundwater' : 'Nước ngầm'}</option>
                       <option value="Nước mặt">{lang === 'en' ? 'Surface water' : 'Nước mặt'}</option>
                       <option value="Nước thủy cục">{lang === 'en' ? 'Tap water' : 'Nước thủy cục'}</option>
@@ -2053,6 +2302,85 @@ export function VietGAPCompliancePage({ initialTab = 'checklists' }: VietGAPComp
             setChecklistRuns((prev) => prev.map((r) => r.runId === updated.runId ? updated : r));
           }}
         />
+      )}
+      {/* Create / Edit Water Source Modal */}
+      {wsModalOpen && (
+        <Modal
+          structured
+          open
+          customLayout
+          className="modal-form-layout"
+          onClose={() => { if (!savingWaterSource) setWsModalOpen(false); }}
+          title={editingWaterSource ? (lang === 'en' ? 'Edit water source' : 'Cập nhật nguồn nước') : (lang === 'en' ? 'Add water source' : 'Thêm nguồn nước trang trại')}
+        >
+          <div className="modal-header">
+            <h2 style={{ margin: 0 }}>
+              {editingWaterSource ? (lang === 'en' ? 'Edit water source' : 'Cập nhật nguồn nước') : (lang === 'en' ? 'Add water source' : 'Thêm nguồn nước trang trại')}
+            </h2>
+            <button type="button" className="modal-close" disabled={savingWaterSource} onClick={() => setWsModalOpen(false)} aria-label={lang === 'en' ? 'Close dialog' : 'Đóng cửa sổ'}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <form onSubmit={handleSaveWaterSource}>
+            <div className="modal-body" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {wsError && <p role="alert" className="form-error-banner">{wsError}</p>}
+              <div className="structured-field-card" style={{ marginBottom: 0 }}>
+                <label htmlFor="ws-source-name" className="structured-field-label">
+                  {lang === 'en' ? 'Water Source Name' : 'Tên nguồn nước'} <span style={{ color: 'var(--color-danger)' }}>*</span>
+                </label>
+                <input
+                  id="ws-source-name"
+                  type="text"
+                  required
+                  className="ui-input"
+                  value={wsName}
+                  disabled={savingWaterSource}
+                  onChange={(e) => setWsName(e.target.value)}
+                  placeholder={lang === 'en' ? 'e.g. Zone D RO Borehole Well' : 'VD: Giếng khoan RO khu D'}
+                />
+              </div>
+              <div className="structured-field-card" style={{ marginBottom: 0 }}>
+                <label htmlFor="ws-source-type" className="structured-field-label">
+                  {lang === 'en' ? 'Source Type' : 'Phân loại nguồn nước'}
+                </label>
+                <select
+                  id="ws-source-type"
+                  className="ui-select"
+                  value={wsType}
+                  disabled={savingWaterSource}
+                  onChange={(e) => setWsType(e.target.value)}
+                >
+                  <option value="Nước ngầm">{lang === 'en' ? 'Groundwater' : 'Nước ngầm'}</option>
+                  <option value="Nước mặt">{lang === 'en' ? 'Surface water' : 'Nước mặt'}</option>
+                  <option value="Nước thủy cục">{lang === 'en' ? 'Tap water' : 'Nước thủy cục'}</option>
+                  <option value="Bể lắng / Nước mưa">{lang === 'en' ? 'Rainwater basin' : 'Bể lắng / Nước mưa'}</option>
+                </select>
+              </div>
+              <div className="structured-field-card" style={{ marginBottom: 0 }}>
+                <label htmlFor="ws-source-desc" className="structured-field-label">
+                  {lang === 'en' ? 'Description / Location' : 'Mô tả vị trí / đặc điểm'}
+                </label>
+                <textarea
+                  id="ws-source-desc"
+                  className="ui-textarea"
+                  rows={3}
+                  value={wsDesc}
+                  disabled={savingWaterSource}
+                  onChange={(e) => setWsDesc(e.target.value)}
+                  placeholder={lang === 'en' ? 'Location, pumping capacity, treatment method...' : 'Vị trí trạm bơm, công suất, phương pháp lọc...'}
+                />
+              </div>
+            </div>
+            <div className="modal-footer" style={{ padding: '14px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <Button type="button" variant="secondary" disabled={savingWaterSource} onClick={() => setWsModalOpen(false)}>
+                {lang === 'en' ? 'Cancel' : 'Hủy'}
+              </Button>
+              <Button type="submit" variant="primary" loading={savingWaterSource} disabled={savingWaterSource || !wsName.trim()}>
+                {editingWaterSource ? (lang === 'en' ? 'Save changes' : 'Lưu thay đổi') : (lang === 'en' ? 'Create water source' : 'Tạo nguồn nước')}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </section>
   );

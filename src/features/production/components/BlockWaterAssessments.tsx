@@ -1,13 +1,22 @@
 import { WaterAssessmentDetails } from './WaterAssessmentDetails';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/components/Button';
+import { FileUpload } from '../../../shared/components/FileUpload';
 import { Icon } from '../../../shared/components/Icon';
 import { Modal } from '../../../shared/components/Modal';
 import { LoadError } from '../../../shared/components/LoadError';
 import { useDetailRequest } from '../../../shared/hooks/useDetailRequest';
 import { useLanguage } from '../../../shared/i18n/LanguageContext';
 import { formatDate } from '../../../shared/format/formatters';
-import { createWaterAssessmentApi, fetchWaterAssessmentDetailsApi, updateWaterAssessmentApi, type WaterAssessmentBackendResp } from '../zoneBlockService';
+import { useFarmWorkspace } from '../../farm-management/FarmWorkspace';
+import {
+  createWaterAssessmentApi,
+  fetchFarmWaterSourcesApi,
+  fetchWaterAssessmentDetailsApi,
+  updateWaterAssessmentApi,
+  type WaterAssessmentBackendResp,
+  type WaterSourceBackendResp,
+} from '../zoneBlockService';
 import { waterAssessmentForm, waterAssessmentPayload } from '../waterAssessmentForm';
 
 interface Props {
@@ -23,15 +32,40 @@ interface Props {
 
 export function BlockWaterAssessments({ blockId, blockName, zoneName, records, error, loading, onReload, onSaved }: Props) {
   const { lang } = useLanguage();
+  const { selectedFarm } = useFarmWorkspace();
   const loader = useDetailRequest(blockId);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [mode, setMode] = useState<'create' | 'edit' | 'view' | null>(null);
   const [selected, setSelected] = useState<WaterAssessmentBackendResp | null>(null);
   const [form, setForm] = useState(waterAssessmentForm);
+  const [waterSources, setWaterSources] = useState<WaterSourceBackendResp[]>([]);
+  const [customSourceMode, setCustomSourceMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!selectedFarm?.id || mode === null || mode === 'view') return;
+    let cancelled = false;
+    fetchFarmWaterSourcesApi(selectedFarm.id)
+      .then((list) => {
+        if (cancelled) return;
+        const safeList = list || [];
+        setWaterSources(safeList);
+        if (mode === 'create' && safeList.length > 0) {
+          setCustomSourceMode(false);
+          setForm((prev) => prev.waterSourceName ? prev : {
+            ...prev,
+            waterSourceName: safeList[0].sourceName,
+            waterSourceType: safeList[0].sourceType || prev.waterSourceType,
+          });
+        } else if (safeList.length === 0) {
+          setCustomSourceMode(true);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectedFarm?.id, mode]);
   const vi = lang === 'vi';
   const missing = vi ? 'Chưa cập nhật' : 'Not updated';
   const statuses: Record<string, string> = {
@@ -156,7 +190,69 @@ export function BlockWaterAssessments({ blockId, blockName, zoneName, records, e
               </select>}
           </div>
         </div>
-        {field('waterSourceName', vi ? 'Nguồn nước tưới' : 'Irrigation water source', 'text', true)}
+        <div className="structured-field-card">
+          <div className="structured-field-header">
+            <label className="structured-field-label" htmlFor="water-existing-source">
+              {vi ? 'Nguồn nước tưới' : 'Irrigation water source'}
+              {mode !== 'view' && <span style={{ color: 'var(--color-danger)' }}> *</span>}
+            </label>
+            <span className="structured-field-badge">{vi ? 'Bắt buộc' : 'Required'}</span>
+          </div>
+          {mode === 'view' ? (
+            <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-body)' }}>{form.waterSourceName || missing}</p>
+          ) : (
+            <>
+              <select
+                id="water-existing-source"
+                className="ui-select"
+                value={
+                  customSourceMode
+                    ? '__CUSTOM__'
+                    : (waterSources.find((ws) => ws.sourceName.toLowerCase() === form.waterSourceName.trim().toLowerCase())?.waterSourceId ?? '__CUSTOM__')
+                }
+                disabled={saving}
+                onChange={(event) => {
+                  if (event.target.value === '__CUSTOM__') {
+                    setCustomSourceMode(true);
+                    setForm((previous) => ({ ...previous, waterSourceName: '' }));
+                    return;
+                  }
+                  const picked = waterSources.find((ws) => String(ws.waterSourceId) === event.target.value);
+                  if (picked) {
+                    setCustomSourceMode(false);
+                    setForm((previous) => ({
+                      ...previous,
+                      waterSourceName: picked.sourceName,
+                      waterSourceType: picked.sourceType || previous.waterSourceType,
+                    }));
+                  }
+                }}
+              >
+                {waterSources.map((ws) => (
+                  <option key={ws.waterSourceId} value={ws.waterSourceId}>
+                    {ws.sourceName.replace(/\s*#\d+\s*$/, '').trim()}
+                  </option>
+                ))}
+                <option value="__CUSTOM__">
+                  {vi ? '+ Nhập nguồn nước mới...' : '+ Enter a new water source...'}
+                </option>
+              </select>
+              {(customSourceMode || waterSources.length === 0) && (
+                <input
+                  id="water-waterSourceName"
+                  type="text"
+                  required
+                  className="ui-input"
+                  style={{ marginTop: '8px' }}
+                  disabled={saving}
+                  value={form.waterSourceName}
+                  placeholder={placeholders.waterSourceName}
+                  onChange={(event) => setForm((previous) => ({ ...previous, waterSourceName: event.target.value }))}
+                />
+              )}
+            </>
+          )}
+        </div>
         <div className="ui-form-grid" style={{ gap: '16px' }}>{field('waterPh', vi ? 'Độ pH nước' : 'Water pH', 'number', false, 0, 14)}{field('temperatureC', vi ? 'Nhiệt độ' : 'Temperature', 'number')}</div>
         <div className="structured-field-card"><div className="structured-field-header"><label className="structured-field-label" htmlFor="water-qualityStatus">{vi ? 'Kết luận' : 'Conclusion'}</label></div>
           <select id="water-qualityStatus" className="ui-select" value={form.qualityStatus} disabled={mode === 'view' || saving} onChange={event => setForm({ ...form, qualityStatus: event.target.value })}>
@@ -167,8 +263,28 @@ export function BlockWaterAssessments({ blockId, blockName, zoneName, records, e
         <div className="structured-field-card"><div className="structured-field-header"><label className="structured-field-label" htmlFor="water-notes">{vi ? 'Ghi chú' : 'Notes'}</label><span className="structured-field-badge">{vi ? 'Tùy chọn' : 'Optional'}</span></div>
           <textarea id="water-notes" className="ui-textarea" rows={3} placeholder={vi ? 'Ghi kết quả quan sát hoặc lưu ý về nguồn nước...' : 'Describe observations or notes about the water source...'} value={form.notes} disabled={mode === 'view' || saving} onChange={event => setForm({ ...form, notes: event.target.value })} />
         </div>
-        {field('imageUrl', vi ? 'Đường dẫn ảnh minh chứng' : 'Evidence Image URL', 'url')}
-        {field('labTestReportUrl', vi ? 'Đường dẫn báo cáo kiểm nghiệm' : 'Laboratory Report URL', 'url')}
+        <div>
+          <FileUpload
+            value={form.imageUrl}
+            onChange={(url) => setForm((previous) => ({ ...previous, imageUrl: url }))}
+            label={vi ? 'Ảnh minh chứng mẫu nước (Tùy chọn)' : 'Water Sample Evidence Image (Optional)'}
+            hint={vi ? 'Tải lên ảnh chụp thực tế nguồn nước hoặc khu vực lấy mẫu.' : 'Upload a photo of the water source or sampling point.'}
+            folder="mycropdiary/assessments/water"
+            accept="image/*"
+            disabled={saving}
+          />
+        </div>
+        <div>
+          <FileUpload
+            value={form.labTestReportUrl}
+            onChange={(url) => setForm((previous) => ({ ...previous, labTestReportUrl: url }))}
+            label={vi ? 'Phiếu kết quả kiểm nghiệm phòng Lab (PDF/Ảnh)' : 'Laboratory Test Report (PDF/Photo)'}
+            hint={vi ? 'Tải lên phiếu xét nghiệm mẫu nước từ phòng Lab để đối soát tiêu chuẩn VietGAP.' : 'Upload accredited lab report document for VietGAP verification.'}
+            folder="mycropdiary/assessments/water"
+            accept="application/pdf,image/*"
+            disabled={saving}
+          />
+        </div>
         {mode === 'view' && <div className="structured-field-card"><div className="structured-field-header"><span className="structured-field-label">{vi ? 'Người ghi nhận' : 'Recorded by'}</span></div>{selected?.conductedByName || missing}</div>}
         <div className="confirm-dialog-actions">
           <Button className={mode === 'view' ? 'ui-close-action' : 'ui-cancel-button'} disabled={saving} onClick={close}>{mode === 'view' ? (vi ? 'Đóng' : 'Close') : (vi ? 'Hủy' : 'Cancel')}</Button>
