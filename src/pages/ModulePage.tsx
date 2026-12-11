@@ -57,7 +57,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
   if (module.key === 'ai') return <AIAssistantPage initialTab="ai" />;
   if (module.key === 'ai-history') return <AIAssistantPage initialTab="ai-history" />;
   if (module.key === 'ai-feedback') return <AIAssistantPage initialTab="ai-feedback" />;
-  if (module.key === 'ai-drafts') return <AIAssistantPage initialTab="ai-drafts" />;
+  if (module.key === 'ai-drafts') return <AIAssistantPage initialTab="ai" />;
 
   const displayName = user?.fullName?.trim() || user?.email || (lang === 'en' ? "VietGAP user" : 'Người dùng VietGAP');
 

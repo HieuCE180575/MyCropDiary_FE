@@ -11,7 +11,7 @@ const sidebarGroups = [
   { id: 'supplies', title: 'Supplies & Inventory', keys: ['suppliers', 'purchases', 'warehouses'] },
   { id: 'compliance', title: 'VietGAP Compliance', keys: ['checklists', 'internal-criteria', 'standards', 'environment', 'training', 'waste', 'complaints'] },
   { id: 'reports', title: 'Costs & Reports', keys: ['expenses', 'reports'] },
-  { id: 'knowledge', title: 'Knowledge & AI', keys: ['knowledge', 'ai', 'ai-history', 'ai-feedback', 'ai-drafts'] },
+  { id: 'knowledge', title: 'Knowledge & AI', keys: ['knowledge', 'ai', 'ai-history', 'ai-feedback'] },
   { id: 'account', title: 'Account', keys: ['profile', 'logout'] },
 ];
 

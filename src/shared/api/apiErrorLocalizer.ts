@@ -148,6 +148,26 @@ const VI_TO_EN_RULES: PatternRule[] = [
   },
   // Delete guards
   {
+    pattern: /Lô đất '([^']+)' không đủ điều kiện xóa vì đang được phân bổ trong mùa vụ '([^']+)' \(trạng thái:\s*([^)]+)\)\.?\s*(.*)?/i,
+    replace: (_m, block, season, status) =>
+      `Block '${block}' cannot be deleted because it is assigned to crop season '${season}' (status: ${status}). Please remove the block or complete the season first.`,
+  },
+  {
+    pattern: /Lô đất '([^']+)' không đủ điều kiện xóa.*/i,
+    replace: (_m, block) =>
+      `Block '${block}' cannot be deleted because it is linked to active crop seasons or farming records.`,
+  },
+  {
+    pattern: /Nhà cung cấp '([^']+)' không đủ điều kiện xóa.*/i,
+    replace: (_m, supplier) =>
+      `Supplier '${supplier}' cannot be deleted because it already has linked purchase invoices.`,
+  },
+  {
+    pattern: /Phiếu mua[^']*'?([^']*)'? không đủ điều kiện xóa vì vật tư '([^']+)'.*/i,
+    replace: (_m, _p, material) =>
+      `This purchase record cannot be deleted because material '${material}' has already been used from inventory.`,
+  },
+  {
     pattern: /Không thể xóa lô đất.*mùa vụ.*|Không thể xóa Block.*mùa vụ.*/i,
     replace: 'Cannot delete a block that has linked crop seasons or farming records.',
   },

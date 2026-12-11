@@ -20,7 +20,6 @@
  */
 import { TabList, tabPanelProps } from '../../shared/components/TabList';
 import { EmptyState } from '../../shared/components/EmptyState';
-import { StatusBadge } from '../../shared/components/StatusBadge';
 import { PageHeading } from '../../shared/components/PageHeading';
 import { Button } from '../../shared/components/Button';
 import { Modal } from '../../shared/components/Modal';
@@ -32,7 +31,6 @@ import { formatDateTime as uiFormatDateTime } from '../../shared/format/formatte
 import { formatDate as uiFormatDate } from '../../shared/format/formatters';
 
 import { formatDate as displayDate, formatDateTime as displayDateTime } from '../../shared/format/formatters';
-import { getLocalDateInput } from '../../shared/format/localDateTime';
 
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -40,9 +38,6 @@ import { useFarmWorkspace } from '../farm-management/FarmWorkspace';
 import '../../styles/ai.css';
 
 import { useLanguage } from '../../shared/i18n/LanguageContext';
-import { apiRequest } from '../../shared/api/httpClient';
-import type { ApiResponse } from '../../shared/types/api';
-import { fetchCropSeasonsByFarm, type CropSeasonResp } from '../operations/cropSeasonService';
 import { FormattedAIMessage } from './FormattedAIMessage';
 import { useVoiceRecognition } from '../../shared/hooks/useVoiceRecognition';
 import {
@@ -61,31 +56,11 @@ import {
 } from './aiService';
 
 /**
- * Cấu trúc một bản nháp hoạt động canh tác do AI đề xuất theo mùa vụ.
- */
-interface AIDraft {
-  /** Mã định danh duy nhất của bản nháp (gắn theo farmId + cropSeasonId + loại công việc) */
-  id: string;
-  /** Loại hoạt động canh tác (VD: Fertilizing, Monitoring) */
-  activityType: string;
-  /** Tiêu đề công việc gợi ý */
-  title: string;
-  /** Ngày đề xuất thực hiện (định dạng YYYY-MM-DD) */
-  recommendedDate: string;
-  /** Vật tư / dụng cụ khuyến cáo theo VietGAP */
-  suggestedMaterial: string;
-  /** Lý do AI đưa ra đề xuất này */
-  reason: string;
-  /** Trạng thái xử lý của người dùng: chờ duyệt / đã xác nhận lưu nhật ký / đã hủy */
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-}
-
-/**
  * Props của trang `AIAssistantPage`.
  */
 interface AIAssistantPageProps {
   /** Tab mặc định được kích hoạt tương ứng với route hiện tại */
-  initialTab?: 'ai' | 'ai-history' | 'ai-feedback' | 'ai-drafts';
+  initialTab?: 'ai' | 'ai-history' | 'ai-feedback';
 }
 
 /**
@@ -186,85 +161,9 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
   // =========================================================================
   // 3. NHÓM STATE QUẢN LÝ DỰ THẢO NHẬT KÝ AI (AI DRAFTS)
   // =========================================================================
-  /** Danh sách mùa vụ thuộc trang trại đang chọn để gắn bản nháp khi xác nhận */
-  const [draftSeasons, setDraftSeasons] = useState<CropSeasonResp[]>([]);
-  /** ID mùa vụ đích đang chọn trên dropdown của tab Dự thảo AI */
-  const [draftSeasonId, setDraftSeasonId] = useState<number | ''>('');
-  /** ID bản nháp đang được gọi API lưu thành nhật ký canh tác (dùng cho trạng thái loading nút) */
-  const [approvingDraftId, setApprovingDraftId] = useState<string | null>(null);
   /** Cờ đang gửi API góp ý chung (chống double-submit) */
   const [generalFeedbackRating, setGeneralFeedbackRating] = useState<number>(5);
   const [submittingGeneralFeedback, setSubmittingGeneralFeedback] = useState(false);
-
-  /** Tạo khóa `localStorage` riêng theo `farmId` để lưu trạng thái duyệt/hủy của các bản nháp AI */
-  const getDraftStorageKey = (farmId?: number | null) => `mcd_ai_draft_statuses_${farmId ?? 'none'}`;
-  /** Đọc bản đồ trạng thái (`draftId -> status`) đã lưu trong `localStorage` của trang trại */
-  const loadSavedDraftStatuses = (farmId?: number | null): Record<string, 'PENDING' | 'APPROVED' | 'REJECTED'> => {
-    try {
-      const raw = window.localStorage?.getItem(getDraftStorageKey(farmId));
-      return raw ? (JSON.parse(raw) as Record<string, 'PENDING' | 'APPROVED' | 'REJECTED'>) : {};
-    } catch {
-      return {};
-    }
-  };
-  /** Lưu bền vững trạng thái `'APPROVED'` hoặc `'REJECTED'` của một bản nháp xuống `localStorage` */
-  const persistDraftStatus = (farmId: number | null | undefined, draftId: string, status: 'APPROVED' | 'REJECTED') => {
-    try {
-      const next = { ...loadSavedDraftStatuses(farmId), [draftId]: status };
-      window.localStorage?.setItem(getDraftStorageKey(farmId), JSON.stringify(next));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage (chế độ ẩn danh / hết dung lượng)
-    }
-  };
-
-  /** Danh sách bản nháp canh tác AI được sinh động theo mùa vụ đang chọn */
-  const [drafts, setDrafts] = useState<AIDraft[]>([]);
-
-  // Tự động sinh danh sách bản nháp gợi ý canh tác VietGAP mỗi khi trang trại, mùa vụ đích hoặc ngôn ngữ thay đổi
-  useEffect(() => {
-    const selectedSeason = draftSeasons.find((s) => s.cropSeasonId === Number(draftSeasonId));
-    if (!selectedFarm?.id || !selectedSeason) {
-      setDrafts([]);
-      return;
-    }
-    const savedStatuses = loadSavedDraftStatuses(selectedFarm.id);
-    const todayLocal = getLocalDateInput();
-    const tomorrowLocal = getLocalDateInput(new Date(Date.now() + 86400000));
-    const cropLabel = selectedSeason.cropCategoryName || selectedSeason.seasonName || (lang === 'en' ? 'current crop' : 'cây trồng hiện tại');
-    const seasonLabel = selectedSeason.seasonName || `#${selectedSeason.cropSeasonId}`;
-    const d1Id = `draft-${selectedFarm.id}-${selectedSeason.cropSeasonId}-fert`;
-    const d2Id = `draft-${selectedFarm.id}-${selectedSeason.cropSeasonId}-inspect`;
-
-    const generated: AIDraft[] = [
-      {
-        id: d1Id,
-        activityType: 'Fertilizing',
-        title: lang === 'en'
-          ? `Balanced fertilization check for ${cropLabel} (${seasonLabel})`
-          : `Bón phân cân đối & kiểm tra dinh dưỡng cho ${cropLabel} (${seasonLabel})`,
-        recommendedDate: todayLocal,
-        suggestedMaterial: lang === 'en' ? 'Organic / NPK balanced fertilizer per VietGAP dosage' : 'Phân hữu cơ / NPK cân đối theo định mức VietGAP',
-        reason: lang === 'en'
-          ? `Suggested for active season "${seasonLabel}" (${selectedSeason.startDate} → ${selectedSeason.endDate || 'ongoing'}) to maintain steady crop nutrition.`
-          : `Đề xuất theo mùa vụ "${seasonLabel}" (${selectedSeason.startDate} → ${selectedSeason.endDate || 'đang canh tác'}) nhằm duy trì dinh dưỡng ổn định cho cây trồng.`,
-        status: savedStatuses[d1Id] ?? 'PENDING',
-      },
-      {
-        id: d2Id,
-        activityType: 'Monitoring',
-        title: lang === 'en'
-          ? `Pest & irrigation inspection for ${cropLabel} (${seasonLabel})`
-          : `Kiểm tra sâu bệnh & độ ẩm tưới cho ${cropLabel} (${seasonLabel})`,
-        recommendedDate: tomorrowLocal,
-        suggestedMaterial: lang === 'en' ? 'Field monitoring checklist (no chemical spray)' : 'Phiếu kiểm tra đồng ruộng (không dùng hóa chất)',
-        reason: lang === 'en'
-          ? `Routine VietGAP IPM scouting for "${seasonLabel}" to detect early pest pressure and verify pre-harvest safety intervals.`
-          : `Kiểm tra IPM định kỳ theo chuẩn VietGAP cho mùa vụ "${seasonLabel}" để phát hiện sớm sâu bệnh và đảm bảo thời gian cách ly.`,
-        status: savedStatuses[d2Id] ?? 'PENDING',
-      },
-    ];
-    setDrafts(generated);
-  }, [selectedFarm?.id, draftSeasonId, draftSeasons, lang]);
 
   // Tải danh sách phiên hội thoại AI ngay khi component được mount lần đầu
   useEffect(() => {
@@ -552,124 +451,55 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
     }
   };
 
-  // Tải danh sách mùa vụ của trang trại đang chọn (dùng cho tab Dự thảo AI), ưu tiên chọn sẵn mùa vụ đang `active`
-  useEffect(() => {
-    if (!selectedFarm?.id) {
-      setDraftSeasons([]);
-      setDraftSeasonId('');
-      return;
-    }
-    let cancelled = false;
-    void fetchCropSeasonsByFarm(selectedFarm.id)
-      .then((list) => {
-        if (cancelled) return;
-        setDraftSeasons(list);
-        const preferred = list.find((s) => s.seasonStatus === 'active') ?? list[0];
-        setDraftSeasonId(preferred ? preferred.cropSeasonId : '');
-      })
-      .catch(() => {
-        if (!cancelled) setDraftSeasons([]);
-      });
-    // Cờ cleanup tránh cập nhật state nếu người dùng đổi trang trại hoặc unmount trước khi API trả về
-    return () => { cancelled = true; };
-  }, [selectedFarm?.id]);
-
   /**
    * Xác nhận một bản nháp AI và lưu chính thức vào Nhật ký hoạt động canh tác (`POST /farming-activities`):
    * - Kiểm tra đã chọn trang trại và mùa vụ đích (`draftSeasonId`).
    * - Gọi API tạo hoạt động canh tác mới với dữ liệu lấy từ bản nháp AI.
    * - Lưu trạng thái `'APPROVED'` vào `localStorage` và cập nhật UI.
    */
-  const handleApproveDraft = async (draftId: string) => {
-    const draft = drafts.find((d) => d.id === draftId);
-    if (!draft || approvingDraftId) return;
-    if (!selectedFarm?.id || !draftSeasonId) {
-      showToast(
-        lang === 'en'
-          ? 'Please select a farm and crop season before confirming an AI draft.'
-          : 'Vui lòng chọn trang trại và mùa vụ canh tác trước khi xác nhận bản nháp AI.',
-        'error',
-      );
-      return;
-    }
-
-    setApprovingDraftId(draftId);
-    try {
-      const res = await apiRequest<ApiResponse<unknown>>('/farming-activities', {
-        method: 'POST',
-        data: {
-          cropSeasonId: Number(draftSeasonId),
-          activityType: draft.activityType,
-          activityName: draft.title,
-          startedAt: `${draft.recommendedDate}T08:00:00`,
-          description: `${draft.reason} (Vật tư gợi ý: ${draft.suggestedMaterial})`,
-        },
-      });
-      if (!res?.success) {
-        throw new Error(res?.message || (lang === 'en' ? 'Unable to save AI draft to farming diary.' : 'Không thể lưu bản nháp AI vào nhật ký canh tác.'));
-      }
-      persistDraftStatus(selectedFarm?.id, draftId, 'APPROVED');
-      setDrafts((prev) =>
-        prev.map((d) => (d.id === draftId ? { ...d, status: 'APPROVED' } : d))
-      );
-      showToast((lang === 'en' ? "AI draft confirmed and saved to the farming diary!" : 'Đã xác nhận và lưu bản nháp AI vào Nhật ký canh tác!'));
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : (lang === 'en' ? 'Failed to confirm AI draft.' : 'Không thể xác nhận bản nháp AI.'),
-        'error',
-      );
-    } finally {
-      setApprovingDraftId(null);
-    }
-  };
 
   /**
    * Từ chối / hủy bỏ một bản nháp AI (lưu trạng thái `'REJECTED'` vào `localStorage` để không hiện lại nút duyệt).
    */
-  const handleRejectDraft = (draftId: string) => {
-    persistDraftStatus(selectedFarm?.id, draftId, 'REJECTED');
-    setDrafts((prev) =>
-      prev.map((d) => (d.id === draftId ? { ...d, status: 'REJECTED' } : d))
-    );
-  };
+
 
   return (
     <section className="ai-assistant-page">
-      <PageHeading   title={<>{(lang === 'en' ? "VietGAP Farming AI Assistant" : "Trợ lý AI Nông nghiệp VietGAP")}</>}><div style={{ display: 'flex', gap: '10px' }}>
-          <Button type="button" variant="primary" onClick={handleStartNewConversation}>
-            <Icon name="plus" /> {(lang === 'en' ? " New conversation" : " Cuộc trò chuyện mới")}
-          </Button>
-        </div></PageHeading>
+      <PageHeading title={<>{(lang === 'en' ? "VietGAP Farming AI Assistant" : "Trợ lý AI Nông nghiệp VietGAP")}</>}><div style={{ display: 'flex', gap: '10px' }}>
+        <Button type="button" variant="primary" onClick={handleStartNewConversation}>
+          <Icon name="plus" /> {(lang === 'en' ? " New conversation" : " Cuộc trò chuyện mới")}
+        </Button>
+      </div></PageHeading>
 
       {toastMessage && (isDeleteError(translate(toastMessage.text), toastMessage.type)
         ? <DeleteErrorToast text={translate(toastMessage.text)} onClose={() => setToastMessage(null)} />
         : (
-        <div
-          role={toastMessage.type === 'error' ? 'alert' : 'status'}
-          style={{
-            marginBottom: '16px',
-            padding: '12px 18px',
-            borderRadius: '8px',
-            backgroundColor: toastMessage.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
-            color: toastMessage.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-            border: `1px solid ${toastMessage.type === 'success' ? 'var(--color-border)' : 'var(--color-border)'}`,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            fontWeight: 500,
-          }}
-        >
-          <Icon name={toastMessage.type === 'success' ? 'check' : 'warning'} />
-          <span>{translate(toastMessage.text)}</span>
-        </div>
-      ))}
+          <div
+            role={toastMessage.type === 'error' ? 'alert' : 'status'}
+            style={{
+              marginBottom: '16px',
+              padding: '12px 18px',
+              borderRadius: '8px',
+              backgroundColor: toastMessage.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
+              color: toastMessage.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
+              border: `1px solid ${toastMessage.type === 'success' ? 'var(--color-border)' : 'var(--color-border)'}`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontWeight: 500,
+            }}
+          >
+            <Icon name={toastMessage.type === 'success' ? 'check' : 'warning'} />
+            <span>{translate(toastMessage.text)}</span>
+          </div>
+        ))}
 
       <TabList idPrefix="ai" label={lang === 'en' ? 'AI assistant sections' : 'Các mục trợ lý AI'}
         value={activeTab} onChange={setActiveTab} items={[
           { value: 'ai', label: <>{lang === 'en' ? '🤖 AI Assistant Chat' : '🤖 Trò chuyện cùng AI'}</> },
           { value: 'ai-history', label: <>{lang === 'en' ? '📜 Chat History' : '📜 Lịch sử & Tìm kiếm hội thoại'}</> },
           { value: 'ai-feedback', label: <>{lang === 'en' ? '💬 User Feedback & Reports' : '💬 Phản hồi & Lịch sử báo cáo'}</> },
-          { value: 'ai-drafts', label: <>{lang === 'en' ? '📝 AI Farming Drafts' : '📝 Dự thảo nhật ký AI'} ({drafts.filter((d) => d.status === 'PENDING').length})</> },
+
         ]} />
 
       {/* =========================================================
@@ -683,7 +513,7 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
             <div className="ai-message-feed">
               {messages.length === 0 ? (
                 <div style={{ textAlign: 'center', margin: 'auto', color: 'var(--color-muted)' }}>
-                  
+
                   <strong>{(lang === 'en' ? "Hello! Ask the VietGAP AI Assistant a question." : "Chào bạn! Hãy đặt câu hỏi cho Trợ lý AI VietGAP.")}</strong>
                   <p style={{ margin: '4px 0 0', fontSize: '13px' }}>{(lang === 'en' ? "Ask about biological pest control, fertilizer formulas, or soil and water standards." : "Hỏi về phòng trừ sâu bệnh sinh học, công thức bón phân hoặc tiêu chuẩn đất nước.")}</p>
                 </div>
@@ -889,9 +719,9 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
           {loadingHistory ? (
             <p style={{ color: 'var(--color-primary-text)', textAlign: 'center', padding: '24px' }}>{(lang === 'en' ? "Loading conversation history..." : "Đang tải lịch sử hội thoại...")}</p>
           ) : conversations.length === 0 ? (
-            <EmptyState   title={<>{(lang === 'en' ? "No conversations yet" : "Chưa có cuộc trò chuyện nào")}</>} description={<>{(lang === 'en' ? "Start your first conversation with the farming AI assistant." : "Hãy bắt đầu phiên hỏi đáp đầu tiên với Trợ lý AI nông nghiệp.")}</>} action={<><span style={{ fontSize: '32px' }}>💬</span><Button type="button" variant="primary" onClick={handleStartNewConversation}>
-                {(lang === 'en' ? "Start conversation" : "Bắt đầu trò chuyện")}
-              </Button></>} />
+            <EmptyState title={<>{(lang === 'en' ? "No conversations yet" : "Chưa có cuộc trò chuyện nào")}</>} description={<>{(lang === 'en' ? "Start your first conversation with the farming AI assistant." : "Hãy bắt đầu phiên hỏi đáp đầu tiên với Trợ lý AI nông nghiệp.")}</>} action={<><span style={{ fontSize: '32px' }}>💬</span><Button type="button" variant="primary" onClick={handleStartNewConversation}>
+              {(lang === 'en' ? "Start conversation" : "Bắt đầu trò chuyện")}
+            </Button></>} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {conversations.map((c) => (
@@ -1072,14 +902,14 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
                 </div>
               </div>
               <div className="structured-field-card"><label htmlFor="general-ai-feedback">{lang === 'en' ? 'Feedback' : 'Nội dung góp ý'}</label>
-              <textarea id="general-ai-feedback" aria-label={(lang === 'en' ? 'Enter your feedback...' : 'Nhập nội dung đóng góp của bạn...')} className="ui-textarea"
-                rows={4}
-                required
-                placeholder={(lang === 'en' ? "Enter your feedback..." : "Nhập nội dung đóng góp của bạn...")}
-                value={feedbackText}
-                onChange={(e) => setFeedbackText(e.target.value)}
-                style={{ width: '100%', padding: '10px' }}
-              /></div>
+                <textarea id="general-ai-feedback" aria-label={(lang === 'en' ? 'Enter your feedback...' : 'Nhập nội dung đóng góp của bạn...')} className="ui-textarea"
+                  rows={4}
+                  required
+                  placeholder={(lang === 'en' ? "Enter your feedback..." : "Nhập nội dung đóng góp của bạn...")}
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  style={{ width: '100%', padding: '10px' }}
+                /></div>
               <Button type="submit" variant="primary" style={{ alignSelf: 'flex-end' }}>
                 {(lang === 'en' ? "Send feedback" : "Gửi ý kiến")}
               </Button>
@@ -1091,142 +921,77 @@ export function AIAssistantPage({ initialTab = 'ai' }: AIAssistantPageProps) {
       {/* =========================================================
           TAB 4: DỰ THẢO NHẬT KÝ CANH TÁC DO AI ĐỀ XUẤT
          ========================================================= */}
-      {activeTab === 'ai-drafts' && (
-        <div {...tabPanelProps('ai', 'ai-drafts')} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="panel" style={{ background: 'var(--color-success-bg)', borderColor: 'var(--color-border)', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div>
-              <strong style={{ color: 'var(--color-success)', fontSize: '14.5px' }}>{(lang === 'en' ? "AI farming draft suggestions:" : "Bản nháp canh tác do AI đề xuất:")}</strong>
-              <p style={{ margin: '4px 0 0', color: 'var(--color-success)', fontSize: '13px' }}>
-                {(lang === 'en' ? "The system analyzes weather and crop stages to suggest tasks. Drafts become official diary records only after you confirm them." : "Hệ thống tự động phân tích thời tiết và giai đoạn mùa vụ để gợi ý công việc. Bản nháp chỉ trở thành Nhật ký chính thức khi bạn bấm Xác nhận.")}
-              </p>
-            </div>
-            <div style={{ minWidth: '240px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary-text)', marginBottom: '4px' }}>
-                {lang === 'en' ? 'Target Crop Season' : 'Mùa vụ nhận nhật ký'}
-              </label>
-              <select
-                className="ui-select"
-                value={draftSeasonId}
-                onChange={(e) => setDraftSeasonId(e.target.value ? Number(e.target.value) : '')}
-              >
-                {draftSeasons.length === 0 ? (
-                  <option value="">{lang === 'en' ? 'No crop seasons available' : 'Chưa có mùa vụ canh tác'}</option>
-                ) : (
-                  draftSeasons.map((s) => (
-                    <option key={s.cropSeasonId} value={s.cropSeasonId}>
-                      {s.seasonName}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          </div>
-
-          {drafts.map((d) => (
-            <div key={d.id} className="panel" style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-              <div className="ai-record-content">
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  {d.activityType?.trim() && <span className="knowledge-tag">{translate(d.activityType)}</span>}
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--color-muted)' }}><Icon name="calendar" size={14} />{lang === 'en' ? 'Suggested date:' : 'Đề xuất thực hiện:'} {displayDate(d.recommendedDate, lang)}</span>
-                  <StatusBadge tone={d.status === 'APPROVED' ? 'success' : 'neutral'} label={<>
-                    {d.status === 'PENDING' ? (lang === 'en' ? 'Pending Review' : 'Chờ duyệt') : d.status === 'APPROVED' ? (lang === 'en' ? 'Approved' : 'Đã duyệt') : (lang === 'en' ? 'Cancelled' : 'Đã hủy')}
-                  </>} />
-                </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: '16.5px', color: 'var(--color-text)' }}>{translate(d.title)}</h3>
-                <p style={{ margin: '0 0 8px', color: 'var(--color-primary-text)', fontSize: '13.5px', fontWeight: 600 }}>
-                  {(lang === 'en' ? "Recommended materials: " : "Vật tư khuyến cáo: ")} {translate(d.suggestedMaterial)}
-                </p>
-                <p style={{ margin: 0, color: 'var(--color-body)', fontSize: '13px', background: 'var(--color-page)', padding: '10px 12px', borderRadius: '8px' }}>
-                  <strong>{(lang === 'en' ? "Reason for the AI suggestion:" : "Lý do AI đề xuất:")}</strong> {translate(d.reason)}
-                </p>
-              </div>
-
-              {d.status === 'PENDING' && (
-                <div className="ai-record-actions">
-                  <Button type="button" variant="secondary" className="ui-cancel-button" onClick={() => handleRejectDraft(d.id)}>
-                    {(lang === 'en' ? "Discard" : "Hủy bỏ")}
-                  </Button>
-                  <Button type="button" variant="primary" loading={approvingDraftId === d.id} disabled={!draftSeasonId || approvingDraftId !== null} onClick={() => { void handleApproveDraft(d.id); }}>
-                    <Icon name="check" size={16} />
-                    {lang === 'en' ? 'Confirm diary entry' : 'Xác nhận ghi nhật ký'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* =========================================================
           MODAL BÁO CÁO CHẤT LƯỢNG CÂU TRẢ LỜI AI
          ========================================================= */}
       {reportingMessage && (
         <Modal structured open customLayout onClose={() => setReportingMessage(null)} style={{ width: 'min(540px, 100%)' }}>
-            <div className="modal-header">
-              <div>
-                <span className="eyebrow" style={{ color: 'var(--color-danger)' }}>{(lang === 'en' ? "Report answer" : "Báo cáo câu trả lời")}</span>
-                <h2>{(lang === 'en' ? "AI advice quality feedback" : "Phản hồi chất lượng tư vấn AI")}</h2>
-              </div>
-              <button type="button" className="modal-close" onClick={() => setReportingMessage(null)}>✕</button>
+          <div className="modal-header">
+            <div>
+              <span className="eyebrow" style={{ color: 'var(--color-danger)' }}>{(lang === 'en' ? "Report answer" : "Báo cáo câu trả lời")}</span>
+              <h2>{(lang === 'en' ? "AI advice quality feedback" : "Phản hồi chất lượng tư vấn AI")}</h2>
+            </div>
+            <button type="button" className="modal-close" onClick={() => setReportingMessage(null)}>✕</button>
+          </div>
+
+          <form className="modal-body" onSubmit={handleSubmitReport}>
+            <div className="ui-form-context" style={{ background: 'var(--color-page)', padding: '16px 18px', borderRadius: '8px', border: '1px solid var(--color-border)', fontSize: '13px', color: 'var(--color-body)', maxHeight: '120px', overflowY: 'auto' }}>
+              <strong>{(lang === 'en' ? "AI answer:" : "Nội dung câu trả lời của AI:")}</strong>
+              <p style={{ margin: '4px 0 0', fontStyle: 'italic' }}>&quot;{reportingMessage.uiMessageKey ? translate(reportingMessage.uiMessageKey) : reportingMessage.messageText}&quot;</p>
             </div>
 
-            <form className="modal-body" onSubmit={handleSubmitReport}>
-              <div className="ui-form-context" style={{ background: 'var(--color-page)', padding: '16px 18px', borderRadius: '8px', border: '1px solid var(--color-border)', fontSize: '13px', color: 'var(--color-body)', maxHeight: '120px', overflowY: 'auto' }}>
-                <strong>{(lang === 'en' ? "AI answer:" : "Nội dung câu trả lời của AI:")}</strong>
-                <p style={{ margin: '4px 0 0', fontStyle: 'italic' }}>&quot;{reportingMessage.uiMessageKey ? translate(reportingMessage.uiMessageKey) : reportingMessage.messageText}&quot;</p>
-              </div>
-
-              <div className="structured-field-card">
+            <div className="structured-field-card">
               <label className="structured-field-label">
-                  {(lang === 'en' ? "Satisfaction / Accuracy:" : "Mức độ hài lòng / Độ chính xác:")}
-                </label>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setReportRating(star)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        border: `1px solid ${reportRating === star ? 'var(--color-warning)' : 'var(--color-input-border)'}`,
-                        background: reportRating === star ? 'var(--color-warning-bg)' : 'var(--color-surface)',
-                        cursor: 'pointer',
-                        fontSize: '13px',
-                        fontWeight: 650,
-                        color: reportRating === star ? 'var(--color-warning)' : 'var(--color-body)',
-                      }}
-                    >
-                      {star} ⭐
-                    </button>
-                  ))}
-                </div>
+                {(lang === 'en' ? "Satisfaction / Accuracy:" : "Mức độ hài lòng / Độ chính xác:")}
+              </label>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReportRating(star)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: `1px solid ${reportRating === star ? 'var(--color-warning)' : 'var(--color-input-border)'}`,
+                      background: reportRating === star ? 'var(--color-warning-bg)' : 'var(--color-surface)',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      fontWeight: 650,
+                      color: reportRating === star ? 'var(--color-warning)' : 'var(--color-body)',
+                    }}
+                  >
+                    {star} ⭐
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="structured-field-card">
-                <label htmlFor="ai-field-1">
-                  {(lang === 'en' ? "Report reason / Suggested improvements:" : "Lý do báo cáo / Thông tin cần cải thiện:")}
-                </label>
-                <textarea id="ai-field-1" className="ui-textarea"
-                  rows={3}
-                  required
-                  placeholder={(lang === 'en' ? "For example: pesticide dosage does not meet TCVN, or the PHI is shorter than required..." : "Ví dụ: Liều lượng thuốc BVTV chưa đúng theo TCVN, thời gian cách ly PHI ngắn hơn thực tế...")}
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  style={{ width: '100%', padding: '10px' }}
-                />
-              </div>
+            <div className="structured-field-card">
+              <label htmlFor="ai-field-1">
+                {(lang === 'en' ? "Report reason / Suggested improvements:" : "Lý do báo cáo / Thông tin cần cải thiện:")}
+              </label>
+              <textarea id="ai-field-1" className="ui-textarea"
+                rows={3}
+                required
+                placeholder={(lang === 'en' ? "For example: pesticide dosage does not meet TCVN, or the PHI is shorter than required..." : "Ví dụ: Liều lượng thuốc BVTV chưa đúng theo TCVN, thời gian cách ly PHI ngắn hơn thực tế...")}
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                style={{ width: '100%', padding: '10px' }}
+              />
+            </div>
 
-              <div className="confirm-dialog-actions" style={{ marginTop: '10px' }}>
-                <Button className="ui-cancel-button" type="button" variant="secondary" onClick={() => setReportingMessage(null)}>
-                  {(lang === 'en' ? "Cancel" : "Hủy")}
-                </Button>
-                <Button type="submit" variant="primary" loading={submittingReport}>
-                  {(lang === 'en' ? submittingReport ? "Sending..." : "Submit report" : submittingReport ? 'Đang gửi...' : 'Gửi báo cáo')}
-                </Button>
-              </div>
-            </form>
-          </Modal>
+            <div className="confirm-dialog-actions" style={{ marginTop: '10px' }}>
+              <Button className="ui-cancel-button" type="button" variant="secondary" onClick={() => setReportingMessage(null)}>
+                {(lang === 'en' ? "Cancel" : "Hủy")}
+              </Button>
+              <Button type="submit" variant="primary" loading={submittingReport}>
+                {(lang === 'en' ? submittingReport ? "Sending..." : "Submit report" : submittingReport ? 'Đang gửi...' : 'Gửi báo cáo')}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Modal chỉnh sửa đánh giá sao & nội dung phản hồi AI đã gửi */}
